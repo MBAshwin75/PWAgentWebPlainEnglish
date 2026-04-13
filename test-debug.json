@@ -1,0 +1,3 @@
+{
+  "bdd": "Navigate to https://google.com\nWait for page\nClick Search box\nType test query\nPress Enter"
+}

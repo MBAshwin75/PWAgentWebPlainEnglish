@@ -1,6 +1,19 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+export interface PageObjectMethod {
+  name: string;
+  params: string[];
+  description?: string;
+}
+
+export interface PageObjectClass {
+  name: string;
+  filePath: string;
+  methods: PageObjectMethod[];
+  extendsBasePage: boolean;
+}
+
 export interface FrameworkStructure {
   type: 'BDD' | 'POM' | 'MIXED' | 'UNKNOWN';
   testDir: string;
@@ -8,6 +21,7 @@ export interface FrameworkStructure {
   pageDir?: string;
   features?: string[];
   pages?: string[];
+  pageObjects?: PageObjectClass[]; // New: existing page objects
   testFramework: string; // jest, mocha, playwright test, etc
   structure: {
     bdd: boolean;
@@ -152,8 +166,16 @@ export async function analyzeFramework(repoPath: string): Promise<FrameworkStruc
   if (bddResults.stepDir) structure.structure.conventions.push(`Steps in: ${path.relative(repoPath, bddResults.stepDir)}`);
   if (pomResults.pageDir) structure.structure.conventions.push(`Pages in: ${path.relative(repoPath, pomResults.pageDir)}`);
 
+  // Extract existing Page Objects and their methods
+  if (pomResults.pageDir) {
+    structure.pageObjects = await extractPageObjects(pomResults.pageDir);
+  }
+
   console.log(`✅ Framework detected: ${structure.type}, Framework: ${structure.testFramework}`);
   console.log(`   BDD: ${structure.features.length} features, POM: ${structure.pages.length} pages`);
+  if (structure.pageObjects && structure.pageObjects.length > 0) {
+    console.log(`   📄 Found ${structure.pageObjects.length} page objects with ${structure.pageObjects.reduce((sum, p) => sum + p.methods.length, 0)} methods`);
+  }
 
   return structure;
 }
@@ -183,42 +205,160 @@ export function generateTestPath(
 /**
  * Generate template for test based on framework
  */
+export interface GeneratedTestFile {
+  path: string;
+  content: string;
+  format: string;
+  description: string;
+}
+
 export function generateTestTemplate(
   scenarioName: string,
   framework: FrameworkStructure,
   playwrightSteps: Array<{ step: string; code: string }>
-): { content: string; format: string } {
+): GeneratedTestFile[] {
+  const files: GeneratedTestFile[] = [];
+  const testNameSnake = scenarioName.toLowerCase().replace(/\s+/g, '_');
+
   if (framework.type === 'BDD' || framework.type === 'MIXED') {
-    // Generate Gherkin format
+    // Generate Gherkin feature file
     const featureContent = `Feature: ${scenarioName}
 
   Scenario: ${scenarioName}
 ${playwrightSteps.map((s) => `    Given ${s.step}`).join('\n')}`;
 
-    return {
+    files.push({
+      path: path.join(framework.testDir, `${testNameSnake}.feature`),
       content: featureContent,
-      format: 'gherkin'
-    };
+      format: 'gherkin',
+      description: 'Feature file (Gherkin BDD)'
+    });
+
+    // If MIXED, also generate TypeScript test file with POM
+    if (framework.type === 'MIXED') {
+      const testContent = generatePOMTestCode(scenarioName, playwrightSteps);
+      files.push({
+        path: path.join(framework.testDir, `${testNameSnake}.spec.ts`),
+        content: testContent,
+        format: 'typescript',
+        description: 'Test file (TypeScript with POM)'
+      });
+    }
   } else {
     // Generate POM/TypeScript format
-    let testContent = `import { test, expect } from '@playwright/test';
+    const testContent = generatePOMTestCode(scenarioName, playwrightSteps);
+    files.push({
+      path: path.join(framework.testDir, `${testNameSnake}.spec.ts`),
+      content: testContent,
+      format: 'typescript',
+      description: 'Test file (TypeScript with POM)'
+    });
+  }
 
+  return files;
+}
+
+/**
+ * Generate TypeScript test code with POM structure
+ */
+function generatePOMTestCode(scenarioName: string, playwrightSteps: Array<{ step: string; code: string }>): string {
+  let testContent = `import { test, expect, Page } from '@playwright/test';
+
+/**
+ * ${scenarioName}
+ */
 test('${scenarioName}', async ({ page }) => {
 `;
 
-    playwrightSteps.forEach((s) => {
-      const code = s.code
-        .replace(/async \(page\) => \{/, '')
-        .replace(/\}$/, '')
-        .trim();
-      testContent += `  ${code}\n`;
-    });
+  playwrightSteps.forEach((s) => {
+    const code = s.code
+      .replace(/async \(page\) => \{/, '')
+      .replace(/\}$/, '')
+      .trim();
+    testContent += `  ${code}\n`;
+  });
 
-    testContent += `});`;
+  testContent += `});`;
 
-    return {
-      content: testContent,
-      format: 'typescript'
-    };
-  }
+  return testContent;
+}
+
+/**
+ * Extract existing Page Objects and their methods from a directory
+ */
+async function extractPageObjects(pageDir: string): Promise<PageObjectClass[]> {
+  const pageObjects: PageObjectClass[] = [];
+
+  const scanDirectory = (dir: string, depth = 0) => {
+    if (depth > 3) return; // Limit recursion
+
+    try {
+      const files = fs.readdirSync(dir);
+
+      for (const file of files) {
+        if (file === 'BasePage.ts' || file === 'base.ts') continue; // Skip base class
+        if (!file.endsWith('.ts') && !file.endsWith('.js')) continue;
+
+        const filePath = path.join(dir, file);
+        const stats = fs.statSync(filePath);
+
+        if (stats.isDirectory()) {
+          scanDirectory(filePath, depth + 1);
+        } else if (stats.isFile()) {
+          try {
+            const content = fs.readFileSync(filePath, 'utf-8');
+            const classMatch = content.match(/export\s+class\s+(\w+)\s+extends\s+(\w+)/);
+
+            if (classMatch) {
+              const className = classMatch[1];
+              const extendsClass = classMatch[2];
+              const isExtendingBasePage = extendsClass === 'BasePage';
+
+              // Extract public methods
+              const methodRegex = /(?:public\s+)?async\s+(\w+)\s*\([^)]*\)\s*:\s*Promise<([^>]+)>|(?:public\s+)?async\s+(\w+)\s*\(([^)]*)\)|(?:public\s+)?(\w+)\s*\(([^)]*)\)\s*:\s*\w+/g;
+              const methods: PageObjectMethod[] = [];
+              let match;
+
+              while ((match = methodRegex.exec(content)) !== null) {
+                // Skip private methods, getters, setters, and constructor
+                if (content.substring(Math.max(0, match.index - 20), match.index).includes('private ')) continue;
+                if (/^\s*get\s+\w+/.test(content.substring(match.index))) continue;
+                if (/^\s*set\s+\w+/.test(content.substring(match.index))) continue;
+
+                const methodName = match[1] || match[3] || match[5];
+                if (methodName === 'constructor') continue;
+
+                const params = (match[2] || match[4] || match[6] || '')
+                  .split(',')
+                  .map((p) => p.trim())
+                  .filter((p) => p && p !== 'void');
+
+                methods.push({
+                  name: methodName,
+                  params
+                });
+              }
+
+              if (methods.length > 0) {
+                pageObjects.push({
+                  name: className,
+                  filePath: path.relative(pageDir, filePath),
+                  methods,
+                  extendsBasePage: isExtendingBasePage
+                });
+              }
+            }
+          } catch (e) {
+            console.log(`⚠️  Could not parse ${filePath}`);
+          }
+        }
+      }
+    } catch (e) {
+      // Ignore directory read errors
+    }
+  };
+
+  scanDirectory(pageDir);
+  console.log(`✅ Extracted ${pageObjects.length} page objects`);
+  return pageObjects;
 }

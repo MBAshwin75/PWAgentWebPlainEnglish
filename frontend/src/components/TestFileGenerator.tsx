@@ -16,17 +16,20 @@ interface Framework {
   [key: string]: any;
 }
 
+interface GeneratedFile {
+  testFilePath: string;
+  relativePath: string;
+  format: string;
+  description: string;
+  newContent: string;
+  existingContent: string;
+}
+
 interface TestFileGeneratorProps {
   framework: Framework;
   scenarioName: string;
   playwrightSteps: TestStep[];
   BACKEND_URL: string;
-}
-
-interface DiffView {
-  existing: string;
-  new: string;
-  filePath: string;
 }
 
 const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
@@ -35,11 +38,12 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
   playwrightSteps,
   BACKEND_URL
 }) => {
-  const [diffView, setDiffView] = useState<DiffView | null>(null);
+  const [generatedFiles, setGeneratedFiles] = useState<GeneratedFile[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [autoCommit, setAutoCommit] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [expandedFileIndex, setExpandedFileIndex] = useState<number | null>(0);
 
   const handleGenerateTests = async () => {
     setIsGenerating(true);
@@ -55,19 +59,16 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
         autoCommit
       });
 
-      setDiffView({
-        existing: response.data.existingContent,
-        new: response.data.newContent,
-        filePath: response.data.testFilePath
-      });
+      setGeneratedFiles(response.data.files || []);
+      setExpandedFileIndex(0);
 
       if (response.data.commitResult?.success) {
-        setSuccess('✅ Test file generated, committed and pushed to repository!');
+        setSuccess('✅ Test files generated, committed and pushed to repository!');
       } else {
-        setSuccess('✅ Test file generated successfully!');
+        setSuccess(`✅ ${response.data.files.length} test file(s) generated successfully!`);
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to generate test file');
+      setError(err.response?.data?.error || 'Failed to generate test files');
       console.error('Test generation error:', err);
     } finally {
       setIsGenerating(false);
@@ -77,7 +78,7 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
   return (
     <div className="test-file-generator">
       <div className="generator-card">
-        <h3>📄 Generate Test File</h3>
+        <h3>📄 Generate Test Files</h3>
         
         <div className="framework-info-summary">
           <span className="badge">{framework.type}</span>
@@ -108,40 +109,62 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
         {error && <div className="error-box">{error}</div>}
         {success && <div className="success-box">{success}</div>}
 
-        {diffView && (
-          <div className="diff-view">
-            <div className="diff-header">
-              <h4>📝 File Changes</h4>
-              <span className="file-path">{diffView.filePath}</span>
+        {generatedFiles.length > 0 && (
+          <div className="generated-files">
+            <div className="files-header">
+              <h4>📝 Generated Files ({generatedFiles.length})</h4>
             </div>
 
-            <div className="diff-container">
-              <div className="diff-section">
-                <div className="diff-title">
-                  {diffView.existing ? '🔴 Original' : '➕ New File'}
+            <div className="files-list">
+              {generatedFiles.map((file, index) => (
+                <div key={index} className="file-item">
+                  <div
+                    className="file-header-clickable"
+                    onClick={() => setExpandedFileIndex(expandedFileIndex === index ? null : index)}
+                    style={{ cursor: 'pointer', padding: '12px', backgroundColor: '#f5f5f5', borderRadius: '4px', marginBottom: '8px' }}
+                  >
+                    <span style={{ fontSize: '14px', fontWeight: 'bold' }}>
+                      {expandedFileIndex === index ? '▼' : '▶'} {file.description}
+                    </span>
+                    <span style={{ fontSize: '12px', color: '#666', marginLeft: '12px' }}>
+                      {file.relativePath}
+                    </span>
+                  </div>
+
+                  {expandedFileIndex === index && (
+                    <div className="file-diff">
+                      <div className="diff-container">
+                        <div className="diff-section">
+                          <div className="diff-title">
+                            {file.existingContent ? '🔴 Original' : '➕ New File'}
+                          </div>
+                          <pre className="code-diff">
+                            <code>{file.existingContent || '(File does not exist - will be created)'}</code>
+                          </pre>
+                        </div>
+
+                        <div className="diff-arrow">→</div>
+
+                        <div className="diff-section">
+                          <div className="diff-title">🟢 Generated</div>
+                          <pre className="code-diff">
+                            <code>{file.newContent}</code>
+                          </pre>
+                        </div>
+                      </div>
+
+                      <div className="diff-stats">
+                        <span className="stat">
+                          📊 Lines: {file.newContent.split('\n').length}
+                        </span>
+                        <span className="stat">
+                          📦 Format: {file.format}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <pre className="code-diff">
-                  <code>{diffView.existing || '(File does not exist - will be created)'}</code>
-                </pre>
-              </div>
-
-              <div className="diff-arrow">→</div>
-
-              <div className="diff-section">
-                <div className="diff-title">🟢 Generated</div>
-                <pre className="code-diff">
-                  <code>{diffView.new}</code>
-                </pre>
-              </div>
-            </div>
-
-            <div className="diff-stats">
-              <span className="stat">
-                📊 Lines: {diffView.new.split('\n').length}
-              </span>
-              <span className="stat">
-                📦 Format: {diffView.existing ? 'Updated' : 'New'}
-              </span>
+              ))}
             </div>
           </div>
         )}

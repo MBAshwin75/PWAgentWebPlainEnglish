@@ -2,6 +2,18 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import './FrameworkSetup.css';
 
+interface PageObjectMethod {
+  name: string;
+  params: string[];
+}
+
+interface PageObject {
+  name: string;
+  filePath: string;
+  methods: PageObjectMethod[];
+  extendsBasePage: boolean;
+}
+
 interface FrameworkSetupProps {
   onFrameworkLoad: (framework: any) => void;
   BACKEND_URL: string;
@@ -13,6 +25,7 @@ interface FrameworkInfo {
   testFramework: string;
   features: string[];
   pages: string[];
+  pageObjects?: PageObject[];
   structure: any;
 }
 
@@ -146,6 +159,34 @@ MIIEvQIBADANBgkq...
                       <li key={i}>{conv}</li>
                     ))}
                   </ul>
+                </div>
+              )}
+
+              {framework.pageObjects && framework.pageObjects.length > 0 && (
+                <div className="page-objects-section">
+                  <span className="label">📄 Page Objects Discovered:</span>
+                  <div className="page-objects-list">
+                    {framework.pageObjects.map((pageObj, idx) => (
+                      <div key={idx} className="page-object-card">
+                        <div className="page-obj-header">
+                          <strong>{pageObj.name}</strong>
+                          <span className="method-count">{pageObj.methods.length} methods</span>
+                        </div>
+                        <div className="page-obj-methods">
+                          {pageObj.methods.slice(0, 5).map((method, midx) => (
+                            <div key={midx} className="method-item">
+                              <code>{method.name}()</code>
+                            </div>
+                          ))}
+                          {pageObj.methods.length > 5 && (
+                            <div className="method-item muted">
+                              +{pageObj.methods.length - 5} more methods
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

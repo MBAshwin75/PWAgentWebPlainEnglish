@@ -318,24 +318,38 @@ app.post('/api/write-tests', async (req: Request, res: Response) => {
 
     const fs = require('fs');
     const path = require('path');
-    const { generateTestPath, generateTestTemplate } = await import('./utils/frameworkAnalyzer');
+    const { generateTestTemplate } = await import('./utils/frameworkAnalyzer');
 
-    // Generate test file path and content
-    const testFilePath = generateTestPath(localPath, framework, scenarioName, 0);
-    const { content: testContent, format } = generateTestTemplate(scenarioName, framework, playwrightSteps);
+    // Generate all test files (feature file + TypeScript spec)
+    const generatedFiles = generateTestTemplate(scenarioName, framework, playwrightSteps);
 
-    // Ensure directory exists
-    const testDir = path.dirname(testFilePath);
-    if (!fs.existsSync(testDir)) {
-      fs.mkdirSync(testDir, { recursive: true });
+    // Write all generated files
+    const writtenFiles: any[] = [];
+    for (const fileSpec of generatedFiles) {
+      const testFilePath = path.join(localPath, fileSpec.path);
+
+      // Ensure directory exists
+      const testDir = path.dirname(testFilePath);
+      if (!fs.existsSync(testDir)) {
+        fs.mkdirSync(testDir, { recursive: true });
+      }
+
+      // Get current content if file exists (for diff)
+      const existingContent = fs.existsSync(testFilePath) ? fs.readFileSync(testFilePath, 'utf-8') : '';
+
+      // Write test file
+      fs.writeFileSync(testFilePath, fileSpec.content);
+      console.log(`✅ Test file written: ${testFilePath}`);
+
+      writtenFiles.push({
+        testFilePath,
+        format: fileSpec.format,
+        description: fileSpec.description,
+        newContent: fileSpec.content,
+        existingContent,
+        relativePath: fileSpec.path
+      });
     }
-
-    // Get current content if file exists (for diff)
-    const existingContent = fs.existsSync(testFilePath) ? fs.readFileSync(testFilePath, 'utf-8') : '';
-
-    // Write test file
-    fs.writeFileSync(testFilePath, testContent);
-    console.log(`✅ Test file written: ${testFilePath}`);
 
     // If auto-commit is enabled, commit and push
     let commitResult = null;
@@ -350,12 +364,9 @@ app.post('/api/write-tests', async (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      testFilePath,
-      format,
-      newContent: testContent,
-      existingContent,
+      files: writtenFiles,
       commitResult,
-      message: `Test file generated and written to framework`
+      message: `${writtenFiles.length} test file(s) generated and written to framework`
     });
   } catch (error) {
     res.status(500).json({

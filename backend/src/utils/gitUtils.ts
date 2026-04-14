@@ -10,7 +10,9 @@ export async function cloneRepository(
   repoUrl: string,
   sshKey?: string
 ): Promise<{ localPath: string; cloned: boolean }> {
-  const tmpDir = path.join(os.tmpdir(), 'pw-agent-repos');
+  // Use local temp-repos folder in project root instead of system temp
+  const projectRoot = path.resolve(__dirname, '../../..');
+  const tmpDir = path.join(projectRoot, 'temp-repos');
   
   if (!fs.existsSync(tmpDir)) {
     fs.mkdirSync(tmpDir, { recursive: true });
@@ -35,7 +37,7 @@ export async function cloneRepository(
       // Clone using SSH with custom key
       try {
         execSync(
-          `GIT_SSH_COMMAND="ssh -i ${sshKeyPath} -o StrictHostKeyChecking=accept-new" git clone ${repoUrl} ${localPath}`,
+          `GIT_SSH_COMMAND="ssh -i ${sshKeyPath} -o StrictHostKeyChecking=accept-new" git clone ${repoUrl} "${localPath}"`,
           { stdio: 'inherit' }
         );
       } finally {
@@ -48,7 +50,7 @@ export async function cloneRepository(
       }
     } else {
       // Clone without SSH (public repo or token-based)
-      execSync(`git clone ${repoUrl} ${localPath}`, { stdio: 'inherit' });
+      execSync(`git clone ${repoUrl} "${localPath}"`, { stdio: 'inherit' });
     }
 
     console.log(`✅ Repository cloned to: ${localPath}`);

@@ -84,6 +84,27 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
       <div className="generator-card">
         <h3>📄 LLM-Powered Test File Generator</h3>
         
+        {/* PROMINENT: Display Actual Working Code FIRST */}
+        {workingCode && workingCode.length > 0 ? (
+          <div className="working-code-section-prominent">
+            <div className="working-code-header">
+              ⚡ ACTUAL WORKING PLAYWRIGHT CODE THAT EXECUTED TESTS ⚡
+            </div>
+            <div className="working-code-list">
+              {workingCode.map((item, idx) => (
+                <div key={idx} className="working-code-item">
+                  <div className="working-code-step">Step {idx + 1}: {item.step}</div>
+                  <pre className="actual-code-block"><code>{item.code}</code></pre>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="no-working-code-message">
+            ℹ️ No working code captured yet. Run tests first to see actual executed code.
+          </div>
+        )}
+
         <div className="framework-info-summary">
           <span className="badge" title="Base Class">{framework.baseClassName || 'Framework'}</span>
           <span className="badge" title="Feature Location">{framework.featureFileLocation || 'tests'}</span>
@@ -99,23 +120,6 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
             <div className="step-item muted">+{bddSteps.length - 3} more steps...</div>
           )}
         </div>
-
-        {/* Display Actual Working Code */}
-        {workingCode && workingCode.length > 0 && (
-          <div className="working-code-section">
-            <div className="section-title">⚡ Actual Working Playwright Code (Executed)</div>
-            <div className="code-blocks">
-              {workingCode.map((item, idx) => (
-                <div key={idx} className="code-block">
-                  <div className="code-block-title">Step {idx + 1}: {item.step}</div>
-                  <pre className="working-code">
-                    <code>{item.code}</code>
-                  </pre>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         <div className="generate-options">
           <label className="checkbox-label">

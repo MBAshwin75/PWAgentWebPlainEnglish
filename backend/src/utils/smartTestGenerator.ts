@@ -112,29 +112,52 @@ async function generateTestCodeWithLLM(
     .map((page) => `- ${page.className} (extends ${page.inheritsFrom}): ${page.methods.map((m) => m.name).join(', ')}`)
     .join('\n');
 
-  const stepsToImplement = gherkinSteps.map((step) => `- ${step}`).join('\n');
+  // Parse steps to extract actions
+  const parsedSteps = gherkinSteps.map(parseStep).filter(s => s !== null);
+  const stepsDescription = parsedSteps.map((step: any) => `${step.keyword} ${step.text}`).join('\n');
 
-  const prompt = `Generate TypeScript test code for Playwright that:
-1. Reuses EXISTING page object methods
-2. Creates new methods only if needed
-3. Follows Playwright best practices
+  const pomClassName = framework.existingPages.length > 0 ? framework.existingPages[0].className : 'Page';
+  const pomImportPath = framework.existingPages.length > 0 ? `${framework.pageObjectLocation}/${pomClassName}` : '@playwright/test';
 
-PAGE OBJECTS:
+  const prompt = `You are a Playwright Test Code Generator using PAGE OBJECT MODEL (POM).
+
+PAGE OBJECTS AVAILABLE:
 ${pageObjectInfo}
 
-GHERKIN STEPS:
-${stepsToImplement}
-
 Base Class: ${framework.baseClassName}
-Scenario: ${scenarioName}
+POM Class to Use: ${pomClassName} (at ./${framework.pageObjectLocation}/${pomClassName}.ts)
 
-Generate ONLY valid TypeScript code. No markdown. No explanations.
-Start with imports, then test class.`;
+GHERKIN TEST STEPS:
+${stepsDescription}
+
+IMPORTANT INSTRUCTIONS:
+1. Import ${pomClassName} from the correct path
+2. Instantiate the page object: const pageObj = new ${pomClassName}(page);
+3. Call methods on pageObj instead of raw page.click() - use existing methods like pageObj.click(), pageObj.fill(), pageObj.selectOption(), etc
+4. For steps that don't match existing methods, add the Playwright code directly (await page.click, await page.fill, etc)
+5. Always use async/await
+6. Generate a valid describe/test structure
+
+Example structure:
+import { test, expect } from '@playwright/test';
+import { ${pomClassName} } from './${framework.pageObjectLocation}/${pomClassName}';
+
+describe('${scenarioName}', () => {
+  test('${scenarioName}', async ({ page: p }) => {
+    const pageObj = new ${pomClassName}(p);
+    // Step 1: ...
+    await pageObj.existingMethod();
+    // Step 2: (if method doesn't exist)
+    await p.click('selector');
+  });
+});
+
+Output ONLY valid TypeScript code. No explanations. No markdown backticks.`;
 
   try {
     const response = await groq.chat.completions.create({
       model: 'mixtral-8x7b-32768',
-      max_tokens: 2000,
+      max_tokens: 2500,
       messages: [
         {
           role: 'user',
@@ -145,11 +168,44 @@ Start with imports, then test class.`;
 
     const code = response.choices[0].message.content;
     const codeStr = typeof code === 'string' ? code : '';
-    return codeStr.replace(/```typescript\n?/g, '').replace(/```\n?/g, '').trim();
+    
+    if (!codeStr || codeStr.trim().length === 0) {
+      console.warn('⚠️  LLM returned empty code, using fallback');
+      return generateFallbackTestCode(scenarioName, gherkinSteps, framework);
+    }
+
+    // Clean up code
+    let cleanCode = codeStr
+      .replace(/```typescript\n?/g, '')
+      .replace(/```\n?/g, '')
+      .replace(/^```/gm, '')
+      .trim();
+
+    // Ensure proper structure
+    if (!cleanCode.includes('describe')) {
+      console.warn('⚠️  LLM code missing describe block, using fallback');
+      return generateFallbackTestCode(scenarioName, gherkinSteps, framework);
+    }
+
+    console.log('✅ LLM generated POM-based test code using page object methods');
+    return cleanCode;
   } catch (error) {
-    console.error('LLM generation failed:', error);
+    console.error('❌ LLM generation failed:', error);
     return generateFallbackTestCode(scenarioName, gherkinSteps, framework);
   }
+}
+
+function parseStep(step: string): any {
+  const keywords = ['Given', 'When', 'Then', 'And', 'But'];
+  for (const kw of keywords) {
+    if (step.startsWith(kw)) {
+      return {
+        keyword: kw,
+        text: step.substring(kw.length).trim()
+      };
+    }
+  }
+  return { keyword: 'Step', text: step };
 }
 
 function generateFallbackTestCode(
@@ -157,49 +213,124 @@ function generateFallbackTestCode(
   steps: string[],
   framework: FrameworkStructure
 ): string {
-  const className = sanitizeFileName(scenarioName).replace(/\s+/g, '');
-  const baseClass = framework.baseClassName;
+  const testFileName = sanitizeFileName(scenarioName).replace(/\s+/g, '');
+  const pomClassName = framework.existingPages.length > 0 ? framework.existingPages[0].className : 'Page';
+  const pomPath = framework.existingPages.length > 0 ? `./${framework.pageObjectLocation}/${pomClassName}` : '@playwright/test';
 
   let testCode = `import { test, expect } from '@playwright/test';\n`;
-
+  
   if (framework.existingPages.length > 0) {
-    framework.existingPages.slice(0, 3).forEach((page) => {
-      testCode += `import { ${page.className} } from '../pages/${page.className}';\n`;
-    });
+    testCode += `import { ${pomClassName} } from '${pomPath}';\n\n`;
+  } else {
+    testCode += `import { Page } from '@playwright/test';\n\n`;
   }
 
-  testCode += `\nimport { Page } from '@playwright/test';\n\n`;
   testCode += `describe('${scenarioName}', () => {\n`;
-  testCode += `  let page: Page;\n`;
-
+  testCode += `  test('${scenarioName}', async ({ page: p }) => {\n`;
+  
   if (framework.existingPages.length > 0) {
-    framework.existingPages.slice(0, 3).forEach((page) => {
-      testCode += `  let ${page.className.charAt(0).toLowerCase() + page.className.slice(1)}: ${page.className};\n`;
-    });
+    testCode += `    const pageObj = new ${pomClassName}(p);\n\n`;
+  } else {
+    testCode += `    const pageObj = p;\n\n`;
   }
 
-  testCode += `\n  beforeEach(async ({ page: p }) => {\n`;
-  testCode += `    page = p;\n`;
-
-  if (framework.existingPages.length > 0) {
-    framework.existingPages.slice(0, 3).forEach((page) => {
-      testCode += `    ${page.className.charAt(0).toLowerCase() + page.className.slice(1)} = new ${page.className}(page);\n`;
-    });
-  }
-
-  testCode += `  });\n\n`;
-  testCode += `  test('${scenarioName}', async () => {\n`;
+  const pageObjectMethods = framework.existingPages.length > 0 
+    ? framework.existingPages[0].methods.map(m => m.name.toLowerCase())
+    : [];
 
   steps.forEach((step, index) => {
     const cleanStep = step.replace(/^(Given|When|Then|And|But)\s+/, '').trim();
-    testCode += `    // Step ${index + 1}: ${cleanStep}\n`;
-    testCode += `    // TODO: Implement\n`;
+    testCode += `    // ${cleanStep}\n`;
+
+    // Try to find matching method in page object
+    let methodFound = false;
+    for (const method of pageObjectMethods) {
+      if (cleanStep.toLowerCase().includes(method)) {
+        testCode += `    await pageObj.${method}();\n`;
+        methodFound = true;
+        break;
+      }
+    }
+
+    // If no method found, generate raw Playwright code
+    if (!methodFound) {
+      const playCode = generatePlaywrightCode(cleanStep);
+      if (playCode) {
+        testCode += `    ${playCode}\n`;
+      }
+    }
   });
 
   testCode += `  });\n`;
   testCode += `});\n`;
 
+  console.log('✅ Fallback code using POM pattern with page object instantiation');
   return testCode;
+}
+
+function generatePlaywrightCode(step: string): string {
+  // Navigate/Go to URL
+  if (/navigate to|go to|visit|open/i.test(step)) {
+    const urlMatch = step.match(/(?:to|visit|open)\s+(?:["'])?(.+?)(?:["'])?$/i);
+    if (urlMatch) {
+      const url = urlMatch[1].trim().replace(/["']/g, '');
+      return `await page.goto('${url}', { waitUntil: 'load' });`;
+    }
+    return `await page.goto('https://example.com');`;
+  }
+
+  // Click on element
+  if (/click on|click|press|tap/i.test(step)) {
+    const targetMatch = step.match(/(?:on|click)\s+(?:["'])?(.+?)(?:["'])?$/i);
+    if (targetMatch) {
+      const target = targetMatch[1].trim().replace(/["']/g, '');
+      return `await page.click('text=${target}');`;
+    }
+    return `await page.click('button');`;
+  }
+
+  // Fill/Type in field
+  if (/fill|enter|type|input|search/i.test(step)) {
+    const parts = step.split(/with|into/i);
+    if (parts.length >= 2) {
+      const value = parts[1].trim().replace(/["']/g, '');
+      const field = parts[0].replace(/fill|enter|type|input|search/i, '').trim().replace(/["']/g, '');
+      return `await page.fill('input[placeholder="${field}"]', '${value}');`;
+    }
+    return `await page.fill('input', 'value');`;
+  }
+
+  // Select option
+  if (/select|choose|pick/i.test(step)) {
+    const optionMatch = step.match(/(?:for|select)\s+(?:["'])?(.+?)(?:["'])?$/i);
+    if (optionMatch) {
+      const option = optionMatch[1].trim().replace(/["']/g, '');
+      return `await page.selectOption('select', '${option}');`;
+    }
+    return `await page.selectOption('select', 'option1');`;
+  }
+
+  // Wait for element
+  if (/wait for|wait until|expect|should see|validate/i.test(step)) {
+    const elementMatch = step.match(/(?:for|until)\s+(?:["'])?(.+?)(?:["'])?$/i);
+    if (elementMatch) {
+      const element = elementMatch[1].trim().replace(/["']/g, '');
+      return `await page.waitForSelector('text=${element}');`;
+    }
+    return `await page.waitForNavigation();`;
+  }
+
+  // Assert/Verify
+  if (/assert|verify|confirm|check/i.test(step)) {
+    const criteria = step.match(/(?:assert|verify|confirm|check)\s+(.+)$/i);
+    if (criteria) {
+      const check = criteria[1].trim();
+      return `const content = await page.content();\nexpect(content).toContain('${check}');`;
+    }
+    return `expect(true).toBe(true);`;
+  }
+
+  return '';
 }
 
 function extractScenarioName(step: string): string {

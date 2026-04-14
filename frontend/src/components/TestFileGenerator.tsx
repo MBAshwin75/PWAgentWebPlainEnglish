@@ -25,6 +25,7 @@ interface TestFileGeneratorProps {
   framework: Framework;
   scenarioName: string;
   bddSteps: string[];
+  workingCode?: Array<{ step: string; code: string }>;
   BACKEND_URL: string;
 }
 
@@ -32,6 +33,7 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
   framework,
   scenarioName,
   bddSteps,
+  workingCode = [],
   BACKEND_URL
 }) => {
   const [generatedFiles, setGeneratedFiles] = useState<GeneratedFile[]>([]);
@@ -97,6 +99,23 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
             <div className="step-item muted">+{bddSteps.length - 3} more steps...</div>
           )}
         </div>
+
+        {/* Display Actual Working Code */}
+        {workingCode && workingCode.length > 0 && (
+          <div className="working-code-section">
+            <div className="section-title">⚡ Actual Working Playwright Code (Executed)</div>
+            <div className="code-blocks">
+              {workingCode.map((item, idx) => (
+                <div key={idx} className="code-block">
+                  <div className="code-block-title">Step {idx + 1}: {item.step}</div>
+                  <pre className="working-code">
+                    <code>{item.code}</code>
+                  </pre>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="generate-options">
           <label className="checkbox-label">

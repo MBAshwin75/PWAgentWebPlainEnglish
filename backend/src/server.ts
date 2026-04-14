@@ -1,13 +1,17 @@
 import dotenv from 'dotenv';
+
+// Load environment variables from .env file FIRST, before any other imports
+dotenv.config();
+
 import express, { Express, Request, Response } from 'express';
 import cors from 'cors';
 import { parseBDD, validateBDD } from './utils/bddParser';
 import { PlaywrightExecutor } from './utils/playwrightExecutor';
 import { chromium } from 'playwright';
 import PlaywrightAgent from './utils/playwrightAgent';
-
-// Load environment variables from .env file
-dotenv.config();
+import { listRemoteBranches, cloneRepositoryBranch, commitAndPush } from './utils/gitUtils';
+import { analyzeFrameworkWithLLM } from './utils/llmFrameworkAnalyzer';
+import { generateSmartTestFiles } from './utils/smartTestGenerator';
 
 const app: Express = express();
 const PORT = process.env.PORT || 3001;
@@ -280,8 +284,6 @@ app.post('/api/branches', async (req: Request, res: Response) => {
       });
     }
 
-    const { listRemoteBranches } = await import('./utils/gitUtils');
-
     // List branches
     const branches = await listRemoteBranches(repoUrl);
 
@@ -311,9 +313,6 @@ app.post('/api/framework-setup', async (req: Request, res: Response) => {
         error: 'Repository URL is required'
       });
     }
-
-    const { cloneRepositoryBranch } = await import('./utils/gitUtils');
-    const { analyzeFrameworkWithLLM } = await import('./utils/llmFrameworkAnalyzer');
 
     // Clone the specific branch
     const { localPath, cloned, branch: clonedBranch } = await cloneRepositoryBranch(
@@ -359,7 +358,6 @@ app.post('/api/write-tests', async (req: Request, res: Response) => {
 
     const fs = require('fs');
     const path = require('path');
-    const { generateSmartTestFiles } = await import('./utils/smartTestGenerator');
 
     console.log(`🧠 Generating smart tests using LLM-powered method mapping...`);
 
@@ -393,7 +391,6 @@ app.post('/api/write-tests', async (req: Request, res: Response) => {
     // If auto-commit is enabled, commit and push
     let commitResult = null;
     if (autoCommit) {
-      const { commitAndPush } = await import('./utils/gitUtils');
       commitResult = await commitAndPush(
         localPath,
         `Add generated tests: ${scenarioName}`,

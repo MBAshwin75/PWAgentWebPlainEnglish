@@ -201,7 +201,8 @@ function App() {
             <TestFileGenerator
               framework={framework}
               scenarioName={results?.feature || 'Generated Test'}
-              playwrightSteps={passedSteps}
+              bddSteps={passedSteps.map(s => s.step)}
+              workingCode={passedSteps.map(s => ({ step: s.step, code: s.code }))}
               BACKEND_URL={BACKEND_URL}
             />
           </div>

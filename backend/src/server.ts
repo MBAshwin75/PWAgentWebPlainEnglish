@@ -89,7 +89,7 @@ app.post('/api/parse', (req: Request, res: Response) => {
  */
 app.post('/api/execute', async (req: Request, res: Response) => {
   try {
-    const { bdd } = req.body;
+    const { bdd, framework } = req.body;
 
     if (!bdd) {
       return res.status(400).json({
@@ -121,6 +121,7 @@ app.post('/api/execute', async (req: Request, res: Response) => {
 
     res.json({
       feature: parsed.name,
+      framework: framework || null,
       summary: {
         total: results.length,
         passed: results.filter(r => r.status === 'passed').length,
@@ -262,6 +263,104 @@ app.post('/api/agent', async (req: Request, res: Response) => {
   } catch (error) {
     res.status(500).json({
       error: String(error)
+    });
+  }
+});
+
+/**
+ * Setup framework endpoint - clone repo and analyze structure
+ */
+app.post('/api/framework-setup', async (req: Request, res: Response) => {
+  try {
+    const { repoUrl, sshKey } = req.body;
+
+    if (!repoUrl) {
+      return res.status(400).json({
+        error: 'Repository URL is required'
+      });
+    }
+
+    const { cloneRepository } = await import('./utils/gitUtils');
+    const { analyzeFramework } = await import('./utils/frameworkAnalyzer');
+
+    // Clone the repository
+    const { localPath } = await cloneRepository(repoUrl, sshKey);
+
+    // Analyze framework
+    const framework = await analyzeFramework(localPath);
+
+    res.json({
+      success: true,
+      localPath,
+      framework,
+      message: `Framework detected: ${framework.type}`
+    });
+  } catch (error) {
+    res.status(500).json({
+      error: String(error),
+      message: 'Failed to setup framework'
+    });
+  }
+});
+
+/**
+ * Write generated tests to framework-compliant files
+ */
+app.post('/api/write-tests', async (req: Request, res: Response) => {
+  try {
+    const { localPath, framework, scenarioName, playwrightSteps, sshKey, autoCommit } = req.body;
+
+    if (!localPath || !framework || !scenarioName || !playwrightSteps) {
+      return res.status(400).json({
+        error: 'Missing required parameters: localPath, framework, scenarioName, playwrightSteps'
+      });
+    }
+
+    const fs = require('fs');
+    const path = require('path');
+    const { generateTestPath, generateTestTemplate } = await import('./utils/frameworkAnalyzer');
+
+    // Generate test file path and content
+    const testFilePath = generateTestPath(localPath, framework, scenarioName, 0);
+    const { content: testContent, format } = generateTestTemplate(scenarioName, framework, playwrightSteps);
+
+    // Ensure directory exists
+    const testDir = path.dirname(testFilePath);
+    if (!fs.existsSync(testDir)) {
+      fs.mkdirSync(testDir, { recursive: true });
+    }
+
+    // Get current content if file exists (for diff)
+    const existingContent = fs.existsSync(testFilePath) ? fs.readFileSync(testFilePath, 'utf-8') : '';
+
+    // Write test file
+    fs.writeFileSync(testFilePath, testContent);
+    console.log(`✅ Test file written: ${testFilePath}`);
+
+    // If auto-commit is enabled, commit and push
+    let commitResult = null;
+    if (autoCommit) {
+      const { commitAndPush } = await import('./utils/gitUtils');
+      commitResult = await commitAndPush(
+        localPath,
+        `Add generated test: ${scenarioName}`,
+        sshKey
+      );
+    }
+
+    res.json({
+      success: true,
+      testFilePath,
+      format,
+      newContent: testContent,
+      existingContent,
+      commitResult,
+      message: `Test file generated and written to framework`
+    });
+  } catch (error) {
+    res.status(500).json({
+      error: String(error),
+      message: 'Failed to write tests'
     });
   }
 });

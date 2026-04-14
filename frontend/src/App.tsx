@@ -22,6 +22,8 @@ export interface ExecutionResult {
       status: 'passed' | 'failed' | 'error';
       message?: string;
       error?: string;
+      playwrightCode?: string;
+      codeExplanation?: string;
     }>;
     duration: number;
   }>;

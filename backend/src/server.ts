@@ -275,6 +275,19 @@ app.use((err: any, req: Request, res: Response) => {
   });
 });
 
+/**
+ * Global error handlers to prevent process crash on test failures
+ */
+process.on('unhandledRejection', (reason: any, promise: Promise<any>) => {
+  console.error('⚠️  Unhandled Rejection:', reason);
+  // DO NOT exit process - let server continue running
+});
+
+process.on('uncaughtException', (error: Error) => {
+  console.error('⚠️  Uncaught Exception:', error);
+  // DO NOT exit process - let server continue running
+});
+
 // Start server
 app.listen(PORT, () => {
   console.log(`✓ BDD Test Backend is running on http://localhost:${PORT}`);

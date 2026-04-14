@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ExecutionResult } from '../App';
 import './TestResults.css';
 
@@ -7,6 +7,8 @@ interface TestResultsProps {
 }
 
 const TestResults: React.FC<TestResultsProps> = ({ results }) => {
+  const [expandedCode, setExpandedCode] = useState<string | null>(null);
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'passed':
@@ -22,6 +24,10 @@ const TestResults: React.FC<TestResultsProps> = ({ results }) => {
 
   const getStatusClass = (status: string) => {
     return `status-${status}`;
+  };
+
+  const copyToClipboard = (code: string) => {
+    navigator.clipboard.writeText(code);
   };
 
   return (
@@ -82,6 +88,36 @@ const TestResults: React.FC<TestResultsProps> = ({ results }) => {
 
                     {step.error && (
                       <div className="step-error">{step.error}</div>
+                    )}
+
+                    {step.playwrightCode && step.status === 'passed' && (
+                      <div className="playwright-code-section">
+                        <button 
+                          className="code-toggle-btn"
+                          onClick={() => setExpandedCode(expandedCode === `${scenarioIndex}-${stepIndex}` ? null : `${scenarioIndex}-${stepIndex}`)}
+                        >
+                          {expandedCode === `${scenarioIndex}-${stepIndex}` ? '▼' : '▶'} 
+                          📝 View Generated Playwright Code
+                        </button>
+                        
+                        {expandedCode === `${scenarioIndex}-${stepIndex}` && (
+                          <div className="code-display">
+                            <div className="code-header">
+                              <span className="code-explanation">{step.codeExplanation}</span>
+                              <button 
+                                className="copy-btn"
+                                onClick={() => copyToClipboard(step.playwrightCode || '')}
+                                title="Copy to clipboard"
+                              >
+                                📋 Copy
+                              </button>
+                            </div>
+                            <pre className="code-block">
+                              <code>{step.playwrightCode}</code>
+                            </pre>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}

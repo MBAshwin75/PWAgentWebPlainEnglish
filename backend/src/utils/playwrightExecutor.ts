@@ -18,6 +18,8 @@ export interface StepResult {
   status: 'passed' | 'failed' | 'error';
   message?: string;
   error?: string;
+  playwrightCode?: string;
+  codeExplanation?: string;
 }
 
 export class PlaywrightExecutor {
@@ -730,6 +732,12 @@ export class PlaywrightExecutor {
     // Execute the generated code with timeout (5 seconds - fast timeout for quick fallback)
     let result = await this.executeGeneratedCodeWithTimeout(code, step.text, 5000); // 5 second timeout
     
+    // Store the generated code in the result if execution was successful
+    if (result.status === 'passed') {
+      result.playwrightCode = code;
+      result.codeExplanation = explanation;
+    }
+    
     // If generated code failed or timed out, check for strict mode violations FIRST
     if (result.status === 'failed' || result.status === 'error') {
       const errorMsg = result.message || '';
@@ -755,7 +763,9 @@ export class PlaywrightExecutor {
               step: step.text,
               keyword: step.keyword,
               status: 'passed',
-              message: `✅ Clicked on "${target}" (strict mode recovery)`
+              message: `✅ Clicked on "${target}" (strict mode recovery)`,
+              playwrightCode: code,
+              codeExplanation: explanation
             };
             return { result, domSnapshot };
           }

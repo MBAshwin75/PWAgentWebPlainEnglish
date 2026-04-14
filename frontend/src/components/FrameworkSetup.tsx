@@ -4,14 +4,15 @@ import './FrameworkSetup.css';
 
 interface PageObjectMethod {
   name: string;
-  params: string[];
+  signature: string;
+  description: string;
 }
 
 interface PageObject {
-  name: string;
+  className: string;
   filePath: string;
   methods: PageObjectMethod[];
-  extendsBasePage: boolean;
+  inheritsFrom: string;
 }
 
 interface FrameworkSetupProps {
@@ -19,23 +20,55 @@ interface FrameworkSetupProps {
   BACKEND_URL: string;
 }
 
-interface FrameworkInfo {
-  type: string;
-  testDir: string;
-  testFramework: string;
-  features: string[];
-  pages: string[];
-  pageObjects?: PageObject[];
-  structure: any;
+interface FrameworkStructure {
+  featureFileLocation: string;
+  pageObjectLocation: string;
+  baseClassName: string;
+  baseClassPath: string;
+  existingPages: PageObject[];
+  testStructure: string;
+  recommendations: string;
 }
 
 const FrameworkSetup: React.FC<FrameworkSetupProps> = ({ onFrameworkLoad, BACKEND_URL }) => {
   const [repoUrl, setRepoUrl] = useState('');
   const [sshKey, setSshKey] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [framework, setFramework] = useState<FrameworkInfo | null>(null);
+  const [isLoadingBranches, setIsLoadingBranches] = useState(false);
+  const [frameworkStructure, setFrameworkStructure] = useState<FrameworkStructure | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [localPath, setLocalPath] = useState('');
+  const [branches, setBranches] = useState<string[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState('main');
+  const [showBranches, setShowBranches] = useState(false);
+
+  // List branches when repo URL is entered
+  const handleListBranches = async () => {
+    if (!repoUrl.trim()) {
+      setError('Repository URL is required');
+      return;
+    }
+
+    setIsLoadingBranches(true);
+    setError(null);
+
+    try {
+      const response = await axios.post(`${BACKEND_URL}/api/branches`, {
+        repoUrl: repoUrl.trim()
+      });
+
+      setBranches(response.data.branches);
+      setSelectedBranch(response.data.defaultBranch || 'main');
+      setShowBranches(true);
+      setSuccess(`Found ${response.data.branches.length} branches`);
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Failed to list branches');
+      console.error('List branches error:', err);
+    } finally {
+      setIsLoadingBranches(false);
+    }
+  };
 
   const handleSetupFramework = async () => {
     if (!repoUrl.trim()) {
@@ -45,19 +78,25 @@ const FrameworkSetup: React.FC<FrameworkSetupProps> = ({ onFrameworkLoad, BACKEN
 
     setIsLoading(true);
     setError(null);
+    setSuccess(null);
 
     try {
+      console.log(`🔄 Cloning branch: ${selectedBranch}`);
       const response = await axios.post(`${BACKEND_URL}/api/framework-setup`, {
         repoUrl: repoUrl.trim(),
+        branch: selectedBranch,
         sshKey: sshKey.trim() || undefined
       });
 
-      setFramework(response.data.framework);
+      setFrameworkStructure(response.data.frameworkStructure);
       setLocalPath(response.data.localPath);
+      setSuccess(response.data.message);
+
       onFrameworkLoad({
-        ...response.data.framework,
+        ...response.data.frameworkStructure,
         localPath: response.data.localPath,
-        repoUrl: repoUrl.trim()
+        repoUrl: repoUrl.trim(),
+        branch: response.data.branch
       });
     } catch (err: any) {
       setError(err.response?.data?.error || 'Failed to setup framework');
@@ -70,7 +109,7 @@ const FrameworkSetup: React.FC<FrameworkSetupProps> = ({ onFrameworkLoad, BACKEN
   return (
     <div className="framework-setup">
       <div className="setup-card">
-        <h2>🔧 Framework Setup</h2>
+        <h2>🔧 Framework Setup with LLM Analysis</h2>
         
         <div className="setup-section">
           <label htmlFor="repo-url">
@@ -83,11 +122,44 @@ const FrameworkSetup: React.FC<FrameworkSetupProps> = ({ onFrameworkLoad, BACKEN
             placeholder="https://github.com/user/playwright-repo.git"
             value={repoUrl}
             onChange={(e) => setRepoUrl(e.target.value)}
-            disabled={isLoading}
+            disabled={isLoading || isLoadingBranches}
             className="input-field"
           />
           <small>Clone your Playwright framework repository</small>
         </div>
+
+        {/* Branch Selection */}
+        {!showBranches && (
+          <button
+            onClick={handleListBranches}
+            disabled={isLoadingBranches || !repoUrl.trim()}
+            className="list-branches-btn"
+          >
+            {isLoadingBranches ? '⏳ Fetching branches...' : '📋 List Branches'}
+          </button>
+        )}
+
+        {showBranches && branches.length > 0 && (
+          <div className="setup-section">
+            <label htmlFor="branch-select">
+              🌿 Select Branch
+            </label>
+            <select
+              id="branch-select"
+              value={selectedBranch}
+              onChange={(e) => setSelectedBranch(e.target.value)}
+              disabled={isLoading}
+              className="input-field"
+            >
+              {branches.map((branch) => (
+                <option key={branch} value={branch}>
+                  {branch}
+                </option>
+              ))}
+            </select>
+            <small>Select the branch to clone and analyze</small>
+          </div>
+        )}
 
         <div className="setup-section">
           <label htmlFor="ssh-key">
@@ -109,78 +181,64 @@ MIIEvQIBADANBgkq...
 
         <button
           onClick={handleSetupFramework}
-          disabled={isLoading || !repoUrl.trim()}
+          disabled={isLoading || !repoUrl.trim() || !showBranches}
           className="setup-btn"
         >
-          {isLoading ? '⏳ Analyzing...' : '✓ Analyze Framework'}
+          {isLoading ? '🤖 Analyzing Framework...' : '✓ Analyze & Clone'}
         </button>
 
-        {error && <div className="error-message">{error}</div>}
+        {error && <div className="error-message">❌ {error}</div>}
+        {success && <div className="success-message">✅ {success}</div>}
 
-        {framework && (
+        {/* Framework Structure Display */}
+        {frameworkStructure && (
           <div className="framework-detected">
-            <div className="detection-header">✅ Framework Detected</div>
+            <div className="detection-header">🤖 LLM Framework Analysis Results</div>
             
             <div className="framework-info">
               <div className="info-row">
-                <span className="label">Framework Type:</span>
-                <span className="value">{framework.type}</span>
+                <span className="label">Base Class:</span>
+                <span className="value">{frameworkStructure.baseClassName}</span>
               </div>
               
               <div className="info-row">
-                <span className="label">Test Framework:</span>
-                <span className="value">{framework.testFramework}</span>
+                <span className="label">Base Class Path:</span>
+                <span className="value">{frameworkStructure.baseClassPath}</span>
               </div>
-              
+
               <div className="info-row">
-                <span className="label">Test Directory:</span>
-                <span className="value">{framework.testDir}</span>
+                <span className="label">Feature File Location:</span>
+                <span className="value">{frameworkStructure.featureFileLocation}</span>
               </div>
 
-              {framework.structure.bdd && (
-                <div className="info-row">
-                  <span className="label">📝 BDD Features:</span>
-                  <span className="value">{framework.features.length} files</span>
-                </div>
-              )}
+              <div className="info-row">
+                <span className="label">Page Object Location:</span>
+                <span className="value">{frameworkStructure.pageObjectLocation}</span>
+              </div>
 
-              {framework.structure.pom && (
-                <div className="info-row">
-                  <span className="label">🏗️ POM Pages:</span>
-                  <span className="value">{framework.pages.length} files</span>
-                </div>
-              )}
-
-              {framework.structure.conventions.length > 0 && (
-                <div className="conventions">
-                  <span className="label">📋 Conventions Detected:</span>
-                  <ul>
-                    {framework.structure.conventions.map((conv: string, i: number) => (
-                      <li key={i}>{conv}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {framework.pageObjects && framework.pageObjects.length > 0 && (
+              {/* Existing Page Objects */}
+              {frameworkStructure.existingPages && frameworkStructure.existingPages.length > 0 && (
                 <div className="page-objects-section">
-                  <span className="label">📄 Page Objects Discovered:</span>
+                  <div className="section-header">
+                    📄 Discovered Page Objects ({frameworkStructure.existingPages.length})
+                  </div>
                   <div className="page-objects-list">
-                    {framework.pageObjects.map((pageObj, idx) => (
+                    {frameworkStructure.existingPages.map((page, idx) => (
                       <div key={idx} className="page-object-card">
                         <div className="page-obj-header">
-                          <strong>{pageObj.name}</strong>
-                          <span className="method-count">{pageObj.methods.length} methods</span>
+                          <strong>{page.className}</strong>
+                          <span className="inherits">extends {page.inheritsFrom}</span>
+                          <span className="method-count">{page.methods.length} methods</span>
                         </div>
                         <div className="page-obj-methods">
-                          {pageObj.methods.slice(0, 5).map((method, midx) => (
+                          {page.methods.slice(0, 8).map((method, midx) => (
                             <div key={midx} className="method-item">
-                              <code>{method.name}()</code>
+                              <code title={method.signature}>{method.name}()</code>
                             </div>
                           ))}
-                          {pageObj.methods.length > 5 && (
+                          {page.methods.length > 8 && (
                             <div className="method-item muted">
-                              +{pageObj.methods.length - 5} more methods
+                              +{page.methods.length - 8} more
                             </div>
                           )}
                         </div>
@@ -189,10 +247,18 @@ MIIEvQIBADANBgkq...
                   </div>
                 </div>
               )}
+
+              {/* Recommendations */}
+              {frameworkStructure.recommendations && (
+                <div className="recommendations">
+                  <div className="section-header">💡 Recommendations</div>
+                  <p>{frameworkStructure.recommendations}</p>
+                </div>
+              )}
             </div>
 
             <div className="local-path">
-              <strong>Local Path:</strong> {localPath}
+              <strong>📁 Local Path:</strong> {localPath}
             </div>
           </div>
         )}

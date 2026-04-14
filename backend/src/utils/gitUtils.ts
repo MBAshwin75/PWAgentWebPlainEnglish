@@ -160,6 +160,91 @@ export function getDiff(repoPath: string, filePath: string): string {
 }
 
 /**
+ * List all available branches in a remote repository
+ */
+export async function listRemoteBranches(repoUrl: string): Promise<string[]> {
+  try {
+    const output = execSync(`git ls-remote --heads ${repoUrl}`, {
+      encoding: 'utf-8'
+    });
+
+    const branches = output
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line) => {
+        const parts = line.split('refs/heads/');
+        return parts[1] || '';
+      })
+      .filter((branch) => branch.length > 0);
+
+    console.log(`📋 Found ${branches.length} branches:`, branches);
+    return branches;
+  } catch (error) {
+    console.error(`❌ Failed to list branches:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Clone a specific branch from repository
+ */
+export async function cloneRepositoryBranch(
+  repoUrl: string,
+  branch: string = 'main',
+  sshKey?: string
+): Promise<{ localPath: string; cloned: boolean; branch: string }> {
+  const projectRoot = path.resolve(__dirname, '../../..');
+  const tmpDir = path.join(projectRoot, 'temp-repos');
+
+  if (!fs.existsSync(tmpDir)) {
+    fs.mkdirSync(tmpDir, { recursive: true });
+  }
+
+  const repoName = repoUrl.split('/').pop()?.replace('.git', '') || 'repo';
+  const timestamp = Date.now();
+  const localPath = path.join(tmpDir, `${repoName}-${timestamp}`);
+
+  console.log(`🔄 Cloning repository: ${repoUrl} (branch: ${branch})`);
+
+  try {
+    if (sshKey) {
+      const sshKeyPath = path.join(os.homedir(), '.ssh', `pw-agent-key-${timestamp}`);
+      fs.writeFileSync(sshKeyPath, sshKey, { mode: 0o600 });
+
+      try {
+        execSync(
+          `GIT_SSH_COMMAND="ssh -i ${sshKeyPath} -o StrictHostKeyChecking=accept-new" git clone --branch ${branch} ${repoUrl} "${localPath}"`,
+          { stdio: 'inherit' }
+        );
+      } finally {
+        try {
+          fs.unlinkSync(sshKeyPath);
+        } catch (e) {
+          console.log('⚠️  Could not clean up SSH key');
+        }
+      }
+    } else {
+      execSync(`git clone --branch ${branch} ${repoUrl} "${localPath}"`, { stdio: 'inherit' });
+    }
+
+    console.log(`✅ Repository cloned to: ${localPath} on branch: ${branch}`);
+    return { localPath, cloned: true, branch };
+  } catch (error) {
+    console.error(`❌ Clone failed:`, error);
+
+    if (fs.existsSync(localPath)) {
+      try {
+        fs.rmSync(localPath, { recursive: true, force: true });
+      } catch (e) {
+        console.log('⚠️  Could not clean up failed clone');
+      }
+    }
+
+    throw error;
+  }
+}
+
+/**
  * Clean up temporary repositories
  */
 export function cleanupTempRepo(repoPath: string): void {

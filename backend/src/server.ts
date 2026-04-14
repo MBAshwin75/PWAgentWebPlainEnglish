@@ -268,11 +268,11 @@ app.post('/api/agent', async (req: Request, res: Response) => {
 });
 
 /**
- * Setup framework endpoint - clone repo and analyze structure
+ * List remote branches in a repository
  */
-app.post('/api/framework-setup', async (req: Request, res: Response) => {
+app.post('/api/branches', async (req: Request, res: Response) => {
   try {
-    const { repoUrl, sshKey } = req.body;
+    const { repoUrl } = req.body;
 
     if (!repoUrl) {
       return res.status(400).json({
@@ -280,20 +280,61 @@ app.post('/api/framework-setup', async (req: Request, res: Response) => {
       });
     }
 
-    const { cloneRepository } = await import('./utils/gitUtils');
-    const { analyzeFramework } = await import('./utils/frameworkAnalyzer');
+    const { listRemoteBranches } = await import('./utils/gitUtils');
 
-    // Clone the repository
-    const { localPath } = await cloneRepository(repoUrl, sshKey);
+    // List branches
+    const branches = await listRemoteBranches(repoUrl);
 
-    // Analyze framework
-    const framework = await analyzeFramework(localPath);
+    res.json({
+      success: true,
+      branches,
+      defaultBranch: branches[0] || 'main',
+      message: `Found ${branches.length} branches`
+    });
+  } catch (error) {
+    res.status(500).json({
+      error: String(error),
+      message: 'Failed to list branches'
+    });
+  }
+});
+
+/**
+ * Setup framework endpoint - clone specific branch and use LLM to analyze structure
+ */
+app.post('/api/framework-setup', async (req: Request, res: Response) => {
+  try {
+    const { repoUrl, branch = 'main', sshKey } = req.body;
+
+    if (!repoUrl) {
+      return res.status(400).json({
+        error: 'Repository URL is required'
+      });
+    }
+
+    const { cloneRepositoryBranch } = await import('./utils/gitUtils');
+    const { analyzeFrameworkWithLLM } = await import('./utils/llmFrameworkAnalyzer');
+
+    // Clone the specific branch
+    const { localPath, cloned, branch: clonedBranch } = await cloneRepositoryBranch(
+      repoUrl,
+      branch,
+      sshKey
+    );
+
+    // Use LLM to deeply analyze framework structure
+    const frameworkStructure = await analyzeFrameworkWithLLM(localPath);
 
     res.json({
       success: true,
       localPath,
-      framework,
-      message: `Framework detected: ${framework.type}`
+      branch: clonedBranch,
+      frameworkStructure,
+      existingPages: frameworkStructure.existingPages,
+      baseClass: frameworkStructure.baseClassName,
+      featureLocation: frameworkStructure.featureFileLocation,
+      pageLocation: frameworkStructure.pageObjectLocation,
+      message: `Framework analyzed: ${frameworkStructure.baseClassName} base class with ${frameworkStructure.existingPages.length} existing page objects`
     });
   } catch (error) {
     res.status(500).json({
@@ -304,29 +345,31 @@ app.post('/api/framework-setup', async (req: Request, res: Response) => {
 });
 
 /**
- * Write generated tests to framework-compliant files
+ * Generate and write smart tests using LLM to map steps to existing methods
  */
 app.post('/api/write-tests', async (req: Request, res: Response) => {
   try {
-    const { localPath, framework, scenarioName, playwrightSteps, sshKey, autoCommit } = req.body;
+    const { localPath, frameworkStructure, scenarioName, bddSteps, sshKey, autoCommit } = req.body;
 
-    if (!localPath || !framework || !scenarioName || !playwrightSteps) {
+    if (!localPath || !frameworkStructure || !scenarioName || !bddSteps) {
       return res.status(400).json({
-        error: 'Missing required parameters: localPath, framework, scenarioName, playwrightSteps'
+        error: 'Missing required parameters: localPath, frameworkStructure, scenarioName, bddSteps'
       });
     }
 
     const fs = require('fs');
     const path = require('path');
-    const { generateTestTemplate } = await import('./utils/frameworkAnalyzer');
+    const { generateSmartTestFiles } = await import('./utils/smartTestGenerator');
 
-    // Generate all test files (feature file + TypeScript spec)
-    const generatedFiles = generateTestTemplate(scenarioName, framework, playwrightSteps);
+    console.log(`🧠 Generating smart tests using LLM-powered method mapping...`);
+
+    // Generate smart test files (feature file + TypeScript test with method reuse)
+    const generatedFiles = await generateSmartTestFiles(bddSteps, frameworkStructure, localPath);
 
     // Write all generated files
     const writtenFiles: any[] = [];
     for (const fileSpec of generatedFiles) {
-      const testFilePath = path.join(localPath, fileSpec.path);
+      const testFilePath = fileSpec.path;
 
       // Ensure directory exists
       const testDir = path.dirname(testFilePath);
@@ -334,20 +377,16 @@ app.post('/api/write-tests', async (req: Request, res: Response) => {
         fs.mkdirSync(testDir, { recursive: true });
       }
 
-      // Get current content if file exists (for diff)
-      const existingContent = fs.existsSync(testFilePath) ? fs.readFileSync(testFilePath, 'utf-8') : '';
-
       // Write test file
       fs.writeFileSync(testFilePath, fileSpec.content);
-      console.log(`✅ Test file written: ${testFilePath}`);
+      console.log(`✅ ${fileSpec.type.toUpperCase()} file written: ${testFilePath}`);
 
       writtenFiles.push({
-        testFilePath,
-        format: fileSpec.format,
-        description: fileSpec.description,
-        newContent: fileSpec.content,
-        existingContent,
-        relativePath: fileSpec.path
+        path: testFilePath,
+        fileName: fileSpec.fileName,
+        type: fileSpec.type,
+        relativePath: path.relative(localPath, testFilePath),
+        content: fileSpec.content
       });
     }
 
@@ -357,7 +396,7 @@ app.post('/api/write-tests', async (req: Request, res: Response) => {
       const { commitAndPush } = await import('./utils/gitUtils');
       commitResult = await commitAndPush(
         localPath,
-        `Add generated test: ${scenarioName}`,
+        `Add generated tests: ${scenarioName}`,
         sshKey
       );
     }
@@ -366,12 +405,13 @@ app.post('/api/write-tests', async (req: Request, res: Response) => {
       success: true,
       files: writtenFiles,
       commitResult,
-      message: `${writtenFiles.length} test file(s) generated and written to framework`
+      message: `✅ ${writtenFiles.length} test file(s) generated successfully! (${writtenFiles.filter(f => f.type === 'feature').length} feature + ${writtenFiles.filter(f => f.type === 'test').length} TypeScript)`
     });
   } catch (error) {
+    console.error('Test generation error:', error);
     res.status(500).json({
       error: String(error),
-      message: 'Failed to write tests'
+      message: 'Failed to generate and write tests'
     });
   }
 });
@@ -407,5 +447,8 @@ app.listen(PORT, () => {
   console.log(`  POST /api/parse - Parse BDD content`);
   console.log(`  POST /api/execute - Execute BDD tests with Playwright`);
   console.log(`  POST /api/debug-trace - See parsing and LLM usage trace`);
-  console.log(`  POST /api/agent - Execute with intelligent planning (Playwright MCP-like)`);
+  console.log(`  POST /api/agent - Execute with intelligent planning`);
+  console.log(`  POST /api/branches - List branches in remote repository`);
+  console.log(`  POST /api/framework-setup - Clone branch and analyze framework with LLM`);
+  console.log(`  POST /api/write-tests - Generate tests with intelligent method reuse`);
 });

@@ -1,0 +1,43 @@
+- generic [ref=e3]:
+  - generic [ref=e5]:
+    - generic [ref=e8]:
+      - text: "Backend:"
+      - strong [ref=e9]: Connected
+    - generic [ref=e10]: http://localhost:3001
+  - generic [ref=e11]:
+    - banner [ref=e12]:
+      - heading "🎭 BDD Test Executor with Playwright" [level=1] [ref=e13]
+      - paragraph [ref=e14]: Execute BDD scenarios, generate Playwright code, and write to your framework
+    - button "▶ 🔧 Setup Your Framework (Optional)" [ref=e16] [cursor=pointer]
+    - generic [ref=e18]:
+      - generic [ref=e19]:
+        - heading "BDD Scenarios" [level=2] [ref=e20]
+        - generic [ref=e21]:
+          - button "📋 Sample" [ref=e22] [cursor=pointer]
+          - button "🗑️ Clear" [ref=e23] [cursor=pointer]
+      - generic [ref=e24]:
+        - paragraph [ref=e25]: "Enter your test instructions (any format accepted!):"
+        - list [ref=e26]:
+          - listitem [ref=e27]:
+            - strong [ref=e28]: "Navigate:"
+            - text: "\"open https://example.com\" or \"go to google.com\""
+          - listitem [ref=e29]:
+            - strong [ref=e30]: "Click:"
+            - text: "\"click login button\" or \"tap submit\""
+          - listitem [ref=e31]:
+            - strong [ref=e32]: "Fill:"
+            - text: "\"fill email with user@test.com\" or \"enter password: secret123\""
+          - listitem [ref=e33]:
+            - strong [ref=e34]: "Wait:"
+            - text: "\"wait for success message\" or \"wait for 2 seconds\""
+          - listitem [ref=e35]:
+            - strong [ref=e36]: "Assert:"
+            - text: "\"verify success text\" or \"should see Welcome\""
+          - listitem [ref=e37]:
+            - strong [ref=e38]: "Plain English:"
+            - text: Any instruction line is accepted!
+      - textbox "Open https://example.com Wait for page to load Click on Login button Fill email field with user@test.com Click on Submit button Verify success message appears" [ref=e39]:
+        - /placeholder: "Open https://example.com\nWait for page to load\nClick on Login button\nFill email field with user@test.com\nClick on Submit button\nVerify success message appears"
+      - generic [ref=e40]:
+        - generic [ref=e41]: 0 characters
+        - button "▶️ Execute Tests" [disabled] [ref=e42]

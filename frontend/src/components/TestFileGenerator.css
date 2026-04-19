@@ -106,6 +106,37 @@
   cursor: not-allowed;
 }
 
+/* Button Group */
+.button-group {
+  display: flex;
+  gap: 15px;
+  margin-top: 15px;
+  flex-wrap: wrap;
+}
+
+.intelligent-btn {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  border: 2px solid #764ba2 !important;
+  font-weight: 700;
+}
+
+.intelligent-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #764ba2 0%, #667eea 100%) !important;
+  transform: translateY(-3px);
+}
+
+.generic-btn {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important;
+  border: 2px solid #f5576c !important;
+  flex: 1;
+  min-width: 200px;
+}
+
+.generic-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f5576c 0%, #f093fb 100%) !important;
+  transform: translateY(-3px);
+}
+
 .error-box {
   background: #fef2f2;
   border: 1px solid #fecaca;
@@ -600,5 +631,282 @@
   .file-count {
     margin-top: 10px;
   }
+}
+
+/* ===== EDIT & COMMIT SECTION ===== */
+.edit-and-commit-section {
+  margin: 20px 0;
+  padding: 20px;
+  background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+  border: 2px solid #7c3aed;
+  border-radius: 10px;
+}
+
+.edit-and-commit-section h4 {
+  margin-top: 0;
+  color: #5b21b6;
+  font-size: 1.1em;
+  margin-bottom: 15px;
+}
+
+.instructions-area,
+.commit-area {
+  margin-bottom: 15px;
+}
+
+.instructions-area label,
+.commit-area label {
+  display: block;
+  font-weight: 600;
+  color: #5b21b6;
+  margin-bottom: 8px;
+  font-size: 0.95em;
+}
+
+/* ===== FRAMEWORK DOCUMENTATION SECTION ===== */
+.framework-doc-section {
+  margin: 20px 0;
+  padding: 15px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #f5f3ff 100%);
+  border: 2px solid #667eea;
+  border-radius: 10px;
+}
+
+.framework-doc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.framework-doc-header h4 {
+  margin: 0;
+  color: #333;
+  font-size: 1.05em;
+}
+
+.generate-doc-btn {
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.9em;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.generate-doc-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 15px rgba(102, 126, 234, 0.3);
+}
+
+.generate-doc-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.close-doc-btn {
+  padding: 4px 12px;
+  background: #ff6b6b;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-size: 1.1em;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.close-doc-btn:hover {
+  background: #ff5252;
+}
+
+.framework-doc-content {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.framework-section {
+  background: white;
+  padding: 12px;
+  border-radius: 6px;
+  border-left: 4px solid #667eea;
+}
+
+.framework-section h5 {
+  margin-top: 0;
+  color: #333;
+  font-size: 0.95em;
+}
+
+.base-class-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.base-path {
+  color: #666;
+  font-size: 0.9em;
+  padding: 8px;
+  background: #f5f5f5;
+  border-radius: 4px;
+  font-family: 'Monaco', 'Courier New', 'Consolas', monospace;
+}
+
+.methods-list {
+  margin-top: 8px;
+}
+
+.methods-label {
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+  font-size: 0.9em;
+}
+
+.methods-list ul {
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.methods-list li {
+  color: #555;
+  font-size: 0.9em;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+
+.methods-list code {
+  background: #f0f0f0;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-family: 'Monaco', 'Courier New', 'Consolas', monospace;
+  color: #d32f2f;
+  font-weight: 500;
+}
+
+.framework-section ul {
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.framework-section li {
+  color: #555;
+  font-size: 0.9em;
+  margin-bottom: 6px;
+  line-height: 1.5;
+}
+
+.framework-doc-placeholder {
+  padding: 20px;
+  text-align: center;
+  color: #999;
+  font-style: italic;
+  background: white;
+  border-radius: 6px;
+}
+
+
+.instructions-input,
+.commit-input {
+  width: 100%;
+  padding: 10px;
+  border: 2px solid #d8b4fe;
+  border-radius: 6px;
+  font-family: 'Segoe UI', sans-serif;
+  font-size: 0.9em;
+  color: #333;
+  background-color: white;
+  box-sizing: border-box;
+}
+
+.instructions-input:focus,
+.commit-input:focus {
+  outline: none;
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+}
+
+.commit-button-group {
+  display: flex;
+  gap: 10px;
+  margin: 15px 0;
+}
+
+.commit-btn {
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.95em;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+}
+
+.commit-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.4);
+}
+
+.commit-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.edit-hint {
+  background-color: rgba(124, 58, 237, 0.1);
+  border-left: 4px solid #7c3aed;
+  padding: 10px 12px;
+  border-radius: 4px;
+  color: #5b21b6;
+  font-size: 0.9em;
+  margin-top: 10px;
+}
+
+/* ===== CODE EDITOR (Editable Code Area) ===== */
+.code-editor {
+  width: 100%;
+  padding: 12px;
+  background-color: #1a1a1a;
+  color: #00ff00;
+  border: 2px solid #ff6b35;
+  border-radius: 6px;
+  font-family: 'Monaco', 'Courier New', 'Consolas', monospace;
+  font-size: 0.85em;
+  line-height: 1.7;
+  resize: vertical;
+  box-sizing: border-box;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.code-editor:focus {
+  outline: none;
+  border-color: #ff8c42;
+  box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.2);
+}
+
+.code-editor::selection {
+  background-color: rgba(255, 107, 53, 0.3);
+}
+
+/* Indicate modified files */
+.file-meta .meta-item[style*="color: #ff6b35"] {
+  font-weight: 700;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
 }
 

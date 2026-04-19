@@ -42,6 +42,33 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [expandedFileIndex, setExpandedFileIndex] = useState<number | null>(null);
+  const [customInstructions, setCustomInstructions] = useState('');
+  const [editedFiles, setEditedFiles] = useState<{ [key: string]: string }>({});
+  const [commitMessage, setCommitMessage] = useState('Edited and refined test files');
+  const [isCommitting, setIsCommitting] = useState(false);
+  const [frameworkDoc, setFrameworkDoc] = useState<any>(null);
+  const [isLoadingFrameworkDoc, setIsLoadingFrameworkDoc] = useState(false);
+  const [showFrameworkDoc, setShowFrameworkDoc] = useState(true);
+
+  const handleGenerateFrameworkDocs = async () => {
+    setIsLoadingFrameworkDoc(true);
+    setError(null);
+    
+    try {
+      console.log(`📚 Generating comprehensive framework documentation...`);
+      const response = await axios.post(`${BACKEND_URL}/api/generate-framework-docs`, {
+        localPath: framework.localPath
+      });
+      
+      setFrameworkDoc(response.data.frameworkDoc);
+      setSuccess('✅ Framework documentation generated successfully!');
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Failed to generate framework documentation');
+      console.error('Framework doc error:', err);
+    } finally {
+      setIsLoadingFrameworkDoc(false);
+    }
+  };
 
   const handleGenerateTests = async () => {
     if (!bddSteps || bddSteps.length === 0) {
@@ -60,7 +87,8 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
         frameworkStructure: framework,
         scenarioName,
         bddSteps,
-        autoCommit
+        autoCommit: true,  // ✅ Always auto-commit
+        sshKey: framework.sshKey  // ✅ Pass SSH key from framework
       });
 
       setGeneratedFiles(response.data.files || []);
@@ -77,6 +105,108 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
     } finally {
       setIsGenerating(false);
     }
+  };
+
+  const handleIntelligentGenerate = async () => {
+    if (!workingCode || workingCode.length === 0) {
+      setError('No working code captured. Run tests first!');
+      return;
+    }
+
+    setIsGenerating(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      console.log(`🧠 Generating intelligent tests from working code with framework docs...`);
+      
+      // Generate framework docs if not already done
+      let docToUse = frameworkDoc;
+      if (!docToUse) {
+        console.log(`📚 Framework doc not loaded, generating...`);
+        const docResponse = await axios.post(`${BACKEND_URL}/api/generate-framework-docs`, {
+          localPath: framework.localPath
+        });
+        docToUse = docResponse.data.frameworkDoc;
+        setFrameworkDoc(docToUse);
+      }
+
+      const response = await axios.post(`${BACKEND_URL}/api/generate-smart-from-working-code-with-docs`, {
+        workingCodeSteps: workingCode,
+        frameworkStructure: framework,
+        scenarioName,
+        localPath: framework.localPath,
+        frameworkDoc: docToUse,
+        autoCommit: true,  // ✅ Auto-commit after generation
+        sshKey: framework.sshKey  // ✅ Pass SSH key
+      });
+
+      setGeneratedFiles(response.data.files || []);
+      
+      // Expand both files if available
+      if (response.data.files && response.data.files.length > 0) {
+        setExpandedFileIndex(0);
+      }
+
+      setSuccess(response.data.message || `✅ ${response.data.files.length} test file(s) generated successfully!`);
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Failed to generate intelligent tests');
+      console.error('Intelligent generation error:', err);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleEditAndCommit = async () => {
+    if (!generatedFiles || generatedFiles.length === 0) {
+      setError('No generated files to commit');
+      return;
+    }
+
+    if (!commitMessage.trim()) {
+      setError('Please enter a commit message');
+      return;
+    }
+
+    setIsCommitting(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      // Prepare files with edited content
+      const filesToCommit = generatedFiles.map(file => ({
+        path: file.relativePath,
+        content: editedFiles[file.relativePath] || file.content
+      }));
+
+      console.log(`📤 Committing ${filesToCommit.length} file(s) with message: "${commitMessage}"`);
+      
+      const response = await axios.post(`${BACKEND_URL}/api/edit-and-commit`, {
+        localPath: framework.localPath,
+        files: filesToCommit,
+        customInstructions,
+        commitMessage,
+        autoCommit: true
+      });
+
+      setSuccess(`✅ Files committed and pushed successfully!\n${response.data.message}`);
+      
+      // Clear edited files after successful commit
+      setEditedFiles({});
+      setCommitMessage('Edited and refined test files');
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Failed to commit and push files');
+      console.error('Commit error:', err);
+    } finally {
+      setIsCommitting(false);
+    }
+  };
+
+  const handleFileEdit = (filePath: string, newContent: string) => {
+    setEditedFiles(prev => ({
+      ...prev,
+      [filePath]: newContent
+    }));
   };
 
   return (
@@ -111,6 +241,85 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
           <span className="path-info">{scenarioName}</span>
         </div>
 
+        {/* Framework Documentation Section */}
+        {showFrameworkDoc && (
+          <div className="framework-doc-section">
+            <div className="framework-doc-header">
+              <h4>📚 Framework Documentation</h4>
+              {!frameworkDoc && (
+                <button
+                  onClick={handleGenerateFrameworkDocs}
+                  disabled={isLoadingFrameworkDoc}
+                  className="generate-doc-btn"
+                  title="Analyzes the entire framework structure and generates comprehensive documentation"
+                >
+                  {isLoadingFrameworkDoc ? '⏳ Analyzing...' : '🔍 Analyze Framework'}
+                </button>
+              )}
+              {frameworkDoc && (
+                <button
+                  onClick={() => setShowFrameworkDoc(false)}
+                  className="close-doc-btn"
+                  title="Hide framework documentation"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {frameworkDoc ? (
+              <div className="framework-doc-content">
+                {frameworkDoc.baseClass && (
+                  <div className="framework-section">
+                    <h5>🏗️ Base Class: {frameworkDoc.baseClass.name}</h5>
+                    <div className="base-class-info">
+                      <div className="base-path">📁 Location: {frameworkDoc.baseClass.path}</div>
+                      {frameworkDoc.baseClass.methods && frameworkDoc.baseClass.methods.length > 0 && (
+                        <div className="methods-list">
+                          <div className="methods-label">Available Methods ({frameworkDoc.baseClass.methods.length}):</div>
+                          <ul>
+                            {frameworkDoc.baseClass.methods.map((method: any, idx: number) => (
+                              <li key={idx} title={method.description}>
+                                <code>{method.name}</code> - {method.description || 'Method'}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {frameworkDoc.conventions && frameworkDoc.conventions.length > 0 && (
+                  <div className="framework-section">
+                    <h5>📋 Framework Conventions:</h5>
+                    <ul>
+                      {frameworkDoc.conventions.map((conv: string, idx: number) => (
+                        <li key={idx}>{conv}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {frameworkDoc.recommendations && frameworkDoc.recommendations.length > 0 && (
+                  <div className="framework-section">
+                    <h5>💡 Best Practices:</h5>
+                    <ul>
+                      {frameworkDoc.recommendations.map((rec: string, idx: number) => (
+                        <li key={idx}>{rec}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="framework-doc-placeholder">
+                Click "Analyze Framework" to generate comprehensive documentation about your test framework's structure, available methods, and best practices.
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="steps-preview">
           <div className="steps-header">BDD Steps ({bddSteps.length}):</div>
           {bddSteps.slice(0, 3).map((step, idx) => (
@@ -133,16 +342,71 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
           </label>
         </div>
 
-        <button
-          onClick={handleGenerateTests}
-          disabled={isGenerating || !bddSteps.length}
-          className="generate-btn"
-        >
-          {isGenerating ? '🤖 Analyzing steps & Generating...' : '🚀 Generate & Write Tests'}
-        </button>
+        <div className="button-group">
+          <button
+            onClick={handleIntelligentGenerate}
+            disabled={isGenerating || !workingCode || workingCode.length === 0}
+            className="generate-btn intelligent-btn"
+            title="Uses actual working code to generate smart page classes and feature files"
+          >
+            {isGenerating ? '🧠 Generating Smart Tests...' : '🧠 Generate Smart Tests from Working Code'}
+          </button>
+          
+          <button
+            onClick={handleGenerateTests}
+            disabled={isGenerating || !bddSteps.length}
+            className="generate-btn generic-btn"
+            title="Generates generic tests from BDD steps only"
+          >
+            {isGenerating ? '🤖 Analyzing steps & Generating...' : '🚀 Generate Generic Tests'}
+          </button>
+        </div>
 
         {error && <div className="error-box">❌ {error}</div>}
         {success && <div className="success-box">{success}</div>}
+
+        {/* Custom Instructions & Commit Section */}
+        {generatedFiles.length > 0 && (
+          <div className="edit-and-commit-section">
+            <h4>✏️ Edit Files & Commit to Repository</h4>
+            
+            <div className="instructions-area">
+              <label>📋 Custom Instructions (for LLM refinements):</label>
+              <textarea
+                value={customInstructions}
+                onChange={(e) => setCustomInstructions(e.target.value)}
+                placeholder="e.g., 'Use more specific selectors', 'Add error handling', 'Improve method names', etc."
+                className="instructions-input"
+                rows={3}
+              />
+            </div>
+
+            <div className="commit-area">
+              <label>💾 Commit Message:</label>
+              <input
+                type="text"
+                value={commitMessage}
+                onChange={(e) => setCommitMessage(e.target.value)}
+                placeholder="e.g., 'feat: Add page object methods for product page'"
+                className="commit-input"
+              />
+            </div>
+
+            <div className="commit-button-group">
+              <button
+                onClick={handleEditAndCommit}
+                disabled={isCommitting || generatedFiles.length === 0}
+                className="commit-btn"
+              >
+                {isCommitting ? '⏳ Committing...' : '🚀 Commit & Push to Repository'}
+              </button>
+            </div>
+
+            <div className="edit-hint">
+              💡 Edit code above, then commit. Files will be written to disk and pushed to git.
+            </div>
+          </div>
+        )}
 
         {/* Generated Files Display */}
         {generatedFiles.length > 0 && (
@@ -171,12 +435,16 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
 
                   {expandedFileIndex === index && (
                     <div className="file-content">
-                      <pre className="code-display">
-                        <code>{file.content}</code>
-                      </pre>
+                      <textarea
+                        className="code-editor"
+                        value={editedFiles[file.relativePath] !== undefined ? editedFiles[file.relativePath] : file.content}
+                        onChange={(e) => handleFileEdit(file.relativePath, e.target.value)}
+                        rows={Math.min(20, file.content.split('\n').length + 2)}
+                      />
                       <div className="file-meta">
-                        <span className="meta-item">📊 Lines: {file.content.split('\n').length}</span>
+                        <span className="meta-item">📊 Lines: {(editedFiles[file.relativePath] !== undefined ? editedFiles[file.relativePath] : file.content).split('\n').length}</span>
                         <span className="meta-item">📦 Type: Gherkin Feature</span>
+                        {editedFiles[file.relativePath] && <span className="meta-item" style={{color: '#ff6b35'}}>✏️ Modified</span>}
                       </div>
                     </div>
                   )}
@@ -202,15 +470,19 @@ const TestFileGenerator: React.FC<TestFileGeneratorProps> = ({
                       <div className="code-note">
                         🤖 LLM-generated TypeScript test with automatic method reuse from page objects
                       </div>
-                      <pre className="code-display">
-                        <code>{file.content}</code>
-                      </pre>
+                      <textarea
+                        className="code-editor"
+                        value={editedFiles[file.relativePath] !== undefined ? editedFiles[file.relativePath] : file.content}
+                        onChange={(e) => handleFileEdit(file.relativePath, e.target.value)}
+                        rows={Math.min(25, file.content.split('\n').length + 2)}
+                      />
                       <div className="file-meta">
-                        <span className="meta-item">📊 Lines: {file.content.split('\n').length}</span>
+                        <span className="meta-item">📊 Lines: {(editedFiles[file.relativePath] !== undefined ? editedFiles[file.relativePath] : file.content).split('\n').length}</span>
                         <span className="meta-item">📦 Type: TypeScript/Playwright</span>
                         <span className="meta-item" title="Uses existing page object methods">
                           🧬 Method Reuse: Smart
                         </span>
+                        {editedFiles[file.relativePath] && <span className="meta-item" style={{color: '#ff6b35'}}>✏️ Modified</span>}
                       </div>
                     </div>
                   )}

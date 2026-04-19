@@ -485,6 +485,18 @@ export class PlaywrightExecutor {
         case 'wait':
           try {
             const target = actionStep.target || '';
+            
+            // Guard: don't try to wait for empty selector
+            if (!target || target.length === 0) {
+              console.warn(`⚠️  Wait step has no target: "${step.text}"`);
+              return {
+                step: step.text,
+                keyword: step.keyword,
+                status: 'failed',
+                message: `Wait step needs a target element (couldn't parse: "${step.text}")`
+              };
+            }
+            
             try {
               // Try to wait for text
               await this.page.getByText(target, { exact: false }).first().waitFor();
@@ -495,21 +507,25 @@ export class PlaywrightExecutor {
                 message: `Waited for element containing "${target}"`
               };
             } catch (e1) {
-              // Try to wait for selector
-              await this.page.waitForSelector(target, { timeout: 5000 });
-              return {
-                step: step.text,
-                keyword: step.keyword,
-                status: 'passed',
-                message: `Waited for ${target}`
-              };
+              // Try to wait for selector (only if target is not empty)
+              if (target && target.trim().length > 0) {
+                await this.page.waitForSelector(target, { timeout: 5000 });
+                return {
+                  step: step.text,
+                  keyword: step.keyword,
+                  status: 'passed',
+                  message: `Waited for ${target}`
+                };
+              } else {
+                throw new Error(`Cannot wait for empty selector`);
+              }
             }
           } catch (error) {
             return {
               step: step.text,
               keyword: step.keyword,
               status: 'failed',
-              message: `Timeout waiting for ${actionStep.target}`
+              message: `Timeout waiting for ${actionStep.target}: ${error instanceof Error ? error.message : String(error)}`
             };
           }
 

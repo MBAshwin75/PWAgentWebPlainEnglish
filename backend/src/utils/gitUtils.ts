@@ -111,36 +111,131 @@ export async function commitAndPush(
   sshKey?: string
 ): Promise<{ success: boolean; message: string }> {
   try {
-    // Stage all changes
-    execSync(`cd "${repoPath}" && git add -A`, { stdio: 'inherit' });
+    // Configure git user identity locally for this repo
+    console.log(`⚙️  Setting up git user configuration...`);
+    try {
+      execSync(`cd "${repoPath}" && git config user.email "pw-agent@playwright.local"`, { 
+        stdio: 'pipe',
+        encoding: 'utf-8'
+      });
+      execSync(`cd "${repoPath}" && git config user.name "PlaywrightAgent"`, { 
+        stdio: 'pipe',
+        encoding: 'utf-8'
+      });
+      console.log(`✅ Git user configured`);
+    } catch (configError) {
+      console.warn(`⚠️  Could not set git config:`, configError);
+      // Continue anyway - might already be configured
+    }
 
-    // Commit
-    execSync(`cd "${repoPath}" && git commit -m "${message}"`, { stdio: 'inherit' });
+    // Stage all changes
+    console.log(`📍 Staging all changes in ${repoPath}`);
+    execSync(`cd "${repoPath}" && git add -A`, { 
+      stdio: 'pipe',
+      encoding: 'utf-8'
+    });
+    console.log(`✅ Changes staged`);
+
+    // Check if there are changes to commit
+    const statusOutput = execSync(`cd "${repoPath}" && git status --porcelain`, {
+      encoding: 'utf-8'
+    }).trim();
+
+    if (!statusOutput) {
+      console.log(`⚠️  No changes to commit`);
+      return { 
+        success: true, 
+        message: 'No changes to commit - working tree clean' 
+      };
+    }
+
+    console.log(`📝 Files to commit:\n${statusOutput}`);
+
+    // Commit with properly escaped message
+    // For Windows compatibility, escape double quotes and use proper shell quoting
+    const escapedMessage = message.replace(/"/g, '\\"');  // Escape double quotes
+
+    console.log(`💬 Committing with message: "${message}"`);
+    try {
+      // Use double quotes and properly escape for Windows CMD
+      const commitOutput = execSync(
+        `cd "${repoPath}" && git commit -m "${escapedMessage}"`,
+        { 
+          stdio: 'pipe',
+          encoding: 'utf-8',
+          shell: process.platform === 'win32' ? 'cmd.exe' : '/bin/sh'
+        }
+      );
+      console.log(`✅ Committed successfully`);
+      console.log(`   ${commitOutput}`);
+    } catch (commitError: any) {
+      // If commit fails with "nothing to commit", that's OK
+      if (commitError.message?.includes('nothing to commit')) {
+        console.log(`⚠️  Nothing to commit - working tree clean`);
+        return { 
+          success: true, 
+          message: 'No new changes to commit' 
+        };
+      }
+      throw commitError;
+    }
 
     // Push (with SSH key if provided)
+    console.log(`🚀 Pushing to remote repository...`);
     if (sshKey) {
       const timestamp = Date.now();
       const sshKeyPath = path.join(os.homedir(), '.ssh', `pw-agent-key-${timestamp}`);
       fs.writeFileSync(sshKeyPath, sshKey, { mode: 0o600 });
 
       try {
-        execSync(
-          `cd "${repoPath}" && GIT_SSH_COMMAND="ssh -i ${sshKeyPath} -o StrictHostKeyChecking=accept-new" git push`,
-          { stdio: 'inherit' }
+        const sshCommand = `ssh -i ${sshKeyPath} -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null`;
+        console.log(`🔑 Using SSH with custom key...`);
+        const pushOutput = execSync(
+          `cd "${repoPath}" && GIT_SSH_COMMAND="${sshCommand}" git push origin HEAD`,
+          { 
+            stdio: 'pipe',
+            encoding: 'utf-8'
+          }
         );
+        console.log(`✅ Pushed successfully`);
+        console.log(`   ${pushOutput}`);
+      } catch (pushError: any) {
+        console.error(`❌ SSH Push failed:`, pushError.message);
+        console.error(`   stderr:`, pushError.stderr?.toString());
+        console.error(`   stdout:`, pushError.stdout?.toString());
+        throw new Error(`SSH Push failed: ${pushError.message}`);
       } finally {
         try {
           fs.unlinkSync(sshKeyPath);
-        } catch (e) {}
+          console.log(`🔐 SSH key cleaned up`);
+        } catch (e) {
+          console.log('⚠️  Could not clean up SSH key');
+        }
       }
     } else {
-      execSync(`cd "${repoPath}" && git push`, { stdio: 'inherit' });
+      try {
+        console.log(`📤 Pushing using default credentials...`);
+        const pushOutput = execSync(`cd "${repoPath}" && git push origin HEAD`, { 
+          stdio: 'pipe',
+          encoding: 'utf-8'
+        });
+        console.log(`✅ Pushed successfully`);
+        console.log(`   ${pushOutput}`);
+      } catch (pushError: any) {
+        console.error(`❌ Default Push failed:`, pushError.message);
+        console.error(`   stderr:`, pushError.stderr?.toString());
+        console.error(`   stdout:`, pushError.stdout?.toString());
+        throw new Error(`Push failed: ${pushError.message}`);
+      }
     }
 
-    return { success: true, message: 'Changes committed and pushed successfully' };
-  } catch (error) {
-    console.error(`❌ Commit/Push failed:`, error);
-    throw error;
+    return { 
+      success: true, 
+      message: 'Changes committed and pushed successfully' 
+    };
+  } catch (error: any) {
+    console.error(`❌ Commit/Push failed:`, error.message);
+    throw new Error(`Git operation failed: ${error.message}`);
   }
 }
 

@@ -1,0 +1,176 @@
+- generic [ref=e3]:
+  - generic [ref=e5]:
+    - generic [ref=e8]:
+      - text: "Backend:"
+      - strong [ref=e9]: Connected
+    - generic [ref=e10]: http://localhost:3001
+  - generic [ref=e11]:
+    - banner [ref=e12]:
+      - heading "🎭 BDD Test Executor with Playwright" [level=1] [ref=e13]
+      - paragraph [ref=e14]: Execute BDD scenarios, generate Playwright code, and write to your framework
+    - generic [ref=e43]:
+      - generic [ref=e44]:
+        - text: "✅ Framework Loaded:"
+        - strong
+        - text: ()
+      - button "Change Framework" [ref=e45] [cursor=pointer]
+    - generic [ref=e18]:
+      - generic [ref=e19]:
+        - heading "BDD Scenarios" [level=2] [ref=e20]
+        - generic [ref=e21]:
+          - button "📋 Sample" [ref=e22] [cursor=pointer]
+          - button "🗑️ Clear" [ref=e23] [cursor=pointer]
+      - generic [ref=e24]:
+        - paragraph [ref=e25]: "Enter your test instructions (any format accepted!):"
+        - list [ref=e26]:
+          - listitem [ref=e27]:
+            - strong [ref=e28]: "Navigate:"
+            - text: "\"open https://example.com\" or \"go to google.com\""
+          - listitem [ref=e29]:
+            - strong [ref=e30]: "Click:"
+            - text: "\"click login button\" or \"tap submit\""
+          - listitem [ref=e31]:
+            - strong [ref=e32]: "Fill:"
+            - text: "\"fill email with user@test.com\" or \"enter password: secret123\""
+          - listitem [ref=e33]:
+            - strong [ref=e34]: "Wait:"
+            - text: "\"wait for success message\" or \"wait for 2 seconds\""
+          - listitem [ref=e35]:
+            - strong [ref=e36]: "Assert:"
+            - text: "\"verify success text\" or \"should see Welcome\""
+          - listitem [ref=e37]:
+            - strong [ref=e38]: "Plain English:"
+            - text: Any instruction line is accepted!
+      - textbox "Open https://example.com Wait for page to load Click on Login button Fill email field with user@test.com Click on Submit button Verify success message appears" [ref=e39]:
+        - /placeholder: "Open https://example.com\nWait for page to load\nClick on Login button\nFill email field with user@test.com\nClick on Submit button\nVerify success message appears"
+        - text: 1. Launch the application ""https://ecommerce-playground.lambdatest.io"" 2. click on 'shop by category' 3. click on 'Cameras' 4. select for 'canon EOS 5d'
+      - generic [ref=e40]:
+        - generic [ref=e41]: 155 characters
+        - button "▶️ Execute Tests" [ref=e42] [cursor=pointer]
+    - generic [ref=e47]:
+      - heading "Test Results" [level=2] [ref=e49]
+      - generic [ref=e50]:
+        - generic [ref=e51]:
+          - generic [ref=e52]: Passed
+          - generic [ref=e53]: "1"
+        - generic [ref=e54]:
+          - generic [ref=e55]: Failed
+          - generic [ref=e56]: "0"
+        - generic [ref=e57]:
+          - generic [ref=e58]: Errors
+          - generic [ref=e59]: "0"
+        - generic [ref=e60]:
+          - generic [ref=e61]: Total
+          - generic [ref=e62]: "1"
+      - generic [ref=e63]:
+        - strong [ref=e64]: "Feature:"
+        - text: Test Scenario
+      - generic [ref=e66]:
+        - generic [ref=e67]:
+          - generic [ref=e68]: ✓
+          - generic [ref=e69]: "Scenario: Test Execution"
+          - generic [ref=e70]: 16164ms
+        - generic [ref=e71]:
+          - generic [ref=e72]:
+            - generic [ref=e73]:
+              - generic [ref=e74]: ✓
+              - generic [ref=e75]: Generated
+              - generic [ref=e76]: 1. Launch the application ""https://ecommerce-playground.lambdatest.io""
+            - generic [ref=e77]: ✅ Executed successfully
+            - button "▶📝 View Generated Playwright Code" [ref=e79] [cursor=pointer]
+          - generic [ref=e80]:
+            - generic [ref=e81]:
+              - generic [ref=e82]: ✓
+              - generic [ref=e83]: Generated
+              - generic [ref=e84]: 2. click on 'shop by category'
+            - generic [ref=e85]: ✅ Executed successfully
+            - button "▶📝 View Generated Playwright Code" [ref=e87] [cursor=pointer]
+          - generic [ref=e88]:
+            - generic [ref=e89]:
+              - generic [ref=e90]: ✓
+              - generic [ref=e91]: Action
+              - generic [ref=e92]: 3. click on 'Cameras'
+            - generic [ref=e93]: ✅ Clicked on "Cameras" (strict mode recovery)
+            - button "▶📝 View Generated Playwright Code" [ref=e95] [cursor=pointer]
+          - generic [ref=e96]:
+            - generic [ref=e97]:
+              - generic [ref=e98]: ✓
+              - generic [ref=e99]: Generated
+              - generic [ref=e100]: 4. select for 'canon EOS 5d'
+            - generic [ref=e101]: ✅ Executed successfully
+            - button "▶📝 View Generated Playwright Code" [ref=e103] [cursor=pointer]
+    - generic [ref=e106]:
+      - heading "📄 LLM-Powered Test File Generator" [level=3] [ref=e107]
+      - generic [ref=e108]:
+        - generic [ref=e109]: ⚡ ACTUAL WORKING PLAYWRIGHT CODE THAT EXECUTED TESTS ⚡
+        - generic [ref=e110]:
+          - generic [ref=e111]:
+            - generic [ref=e112]: "Step 1: 1. Launch the application \"\"https://ecommerce-playground.lambdatest.io\"\""
+            - code [ref=e114]: "async (page) => { await page.goto('https://ecommerce-playground.lambdatest.io'); };"
+          - generic [ref=e115]:
+            - generic [ref=e116]: "Step 2: 2. click on 'shop by category'"
+            - code [ref=e118]: "async (page) => { await page.getByText('Shop by Category').click(); }"
+          - generic [ref=e119]:
+            - generic [ref=e120]: "Step 3: 3. click on 'Cameras'"
+            - code [ref=e122]: "async (page) => { await page.getByText('Cameras').click(); }"
+          - generic [ref=e123]:
+            - generic [ref=e124]: "Step 4: 4. select for 'canon EOS 5d'"
+            - code [ref=e126]: "async (page) => { await page.getByText('canon EOS 5d').click(); }"
+      - generic [ref=e127]:
+        - generic "Base Class" [ref=e128]: BasePage
+        - generic "Feature Location" [ref=e129]: features
+        - generic [ref=e130]: Test Scenario
+      - generic [ref=e131]:
+        - generic [ref=e132]:
+          - heading "📚 Framework Documentation" [level=4] [ref=e133]
+          - button "✕" [ref=e134] [cursor=pointer]
+        - generic [ref=e135]:
+          - generic [ref=e136]:
+            - heading "🏗️ Base Class:" [level=5] [ref=e137]
+            - generic [ref=e139]: "📁 Location:"
+          - generic [ref=e140]:
+            - heading "📋 Framework Conventions:" [level=5] [ref=e141]
+            - list [ref=e142]:
+              - listitem [ref=e143]: Tests are written using BDD style with feature files (*.feature) located under ./features/**/*.feature.
+              - listitem [ref=e144]: Step definitions live in ./steps/**/*.steps.ts and may import fixtures from ./fixtures/testFixtures.ts.
+              - listitem [ref=e145]: A global BDD configuration is created with defineBddConfig() that maps feature files to step definition files.
+              - listitem [ref=e146]: Environment‑specific variables are loaded via dotenv from config/env/<ENV>.env, where ENV defaults to 'qa'.
+              - listitem [ref=e147]: "BASE_URL is read from the environment (fallback to https://ecommerce-playground.lambdatest.io) and injected into the Playwright test context via the `use.baseURL` option."
+              - listitem [ref=e148]: All test artifacts (screenshots, videos, traces) are retained only on failure to keep storage usage low.
+              - listitem [ref=e149]: "The test runner is fully parallel (`fullyParallel: true`)."
+              - listitem [ref=e150]: "CI‑specific safeguards: `forbidOnly` is enabled when CI env var is present, retries are set to 2 on CI, and workers are limited to 2 on CI."
+              - listitem [ref=e151]: "Multiple reporters are configured: list (console), HTML (saved under reports/html), and Allure (saved under allure-results)."
+              - listitem [ref=e152]: Projects are defined per browser; only Chromium (Desktop Chrome) is enabled by default, with Firefox and WebKit commented out for optional cross‑browser execution.
+              - listitem [ref=e153]: "npm scripts chain a custom `bddgen` step (presumably a code‑generation step) before invoking Playwright commands, ensuring step files are up‑to‑date."
+              - listitem [ref=e154]: Utility scripts are provided for generating Allure reports, opening the HTML report, linting, and code formatting.
+          - generic [ref=e155]:
+            - heading "💡 Best Practices:" [level=5] [ref=e156]
+            - list [ref=e157]:
+              - listitem [ref=e158]: "Introduce a shared BasePage class (e.g., src/pages/BasePage.ts) that encapsulates common actions: navigation, waiting for selectors, taking screenshots, logging, and error handling. Extend all concrete page objects from this base."
+              - listitem [ref=e159]: Organize page objects under a dedicated folder (e.g., src/pages) and follow a naming convention such as <Entity>Page.ts (e.g., ProductPage.ts, CheckoutPage.ts). Export each page as a default class.
+              - listitem [ref=e160]: "Expose page objects through a test fixture (e.g., testFixtures.ts) so that steps can obtain a ready‑to‑use instance via the `page` fixture: `test.use({ productPage: async ({ page }, use) => { await use(new ProductPage(page)); } });`."
+              - listitem [ref=e161]: "Add type‑safe selectors using Playwright's `Locator` API inside page objects rather than raw selectors in step files. This improves readability and reusability."
+              - listitem [ref=e162]: "Standardize step definition filenames: <FeatureName>.steps.ts (e.g., login.steps.ts) and keep hook files separate (hooks.ts). Document the required export pattern (e.g., `Given`, `When`, `Then`)."
+              - listitem [ref=e163]: "Enforce a strict linting rule to prevent accidental `test.only` or `test.skip` from slipping into CI by adding `eslint-plugin-playwright` with the `playwright/no-focused-test` rule."
+              - listitem [ref=e164]: "Move the hard‑coded timeout values to a central config object (e.g., `constants.ts`) so they can be tuned per environment without editing the config file."
+              - listitem [ref=e165]: "Consider adding a global `setup` script that validates required environment variables and fails fast if any are missing."
+              - listitem [ref=e166]: "Enable the commented out Firefox and WebKit projects in CI pipelines to achieve true cross‑browser coverage; adjust the `workers` count accordingly."
+              - listitem [ref=e167]: Integrate a retry‑logic wrapper at the page‑object level for flaky UI interactions (e.g., clickWithRetry) instead of relying solely on Playwright's built‑in retries.
+              - listitem [ref=e168]: Document the directory structure and naming conventions in a CONTRIBUTING.md file so new contributors can quickly adopt the framework standards.
+              - listitem [ref=e169]: Add a CI pipeline step that automatically generates the Allure report and uploads it as an artifact for easy debugging of failures.
+              - listitem [ref=e170]: "If the `bddgen` command is a code‑generator, version‑control the generated files or ensure they are placed in `.gitignore` to avoid unnecessary diffs."
+              - listitem [ref=e171]: "Leverage Playwright's `test.describe.configure({ mode: 'parallel' })` inside feature‑specific test files when you need fine‑grained control over parallelism."
+              - listitem [ref=e172]: Store the list of supported tags (e.g., @smoke, @regression) in a JSON/YAML file and enforce tag usage via a lint rule to keep test suites well‑organized.
+      - generic [ref=e173]:
+        - generic [ref=e174]: "BDD Steps (4):"
+        - generic [ref=e175]: 1. Launch the application ""https://ecommerce-playground.lambdatest.io""
+        - generic [ref=e176]: 2. click on 'shop by category'
+        - generic [ref=e177]: 3. click on 'Cameras'
+        - generic [ref=e178]: +1 more steps...
+      - generic [ref=e180] [cursor=pointer]:
+        - checkbox "Auto-commit and push to repository" [ref=e181]
+        - generic [ref=e182]: Auto-commit and push to repository
+      - generic [ref=e183]:
+        - button "🧠 Generate Smart Tests from Working Code" [ref=e184] [cursor=pointer]
+        - button "🚀 Generate Generic Tests" [ref=e185] [cursor=pointer]
+      - generic [ref=e186]: ✅ Generated smart tests using framework documentation

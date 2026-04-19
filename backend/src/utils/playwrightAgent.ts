@@ -97,7 +97,7 @@ Generate step-by-step plan:`;
 
     try {
       const response = await getGroqClient().chat.completions.create({
-        model: 'llama-3.3-70b-versatile',
+        model: 'openai/gpt-oss-120b',
         max_tokens: 800,
         temperature: 0.3,
         messages: [
@@ -302,7 +302,7 @@ Or respond with {"action":"skip"} to skip this step.`;
 
     try {
       const response = await getGroqClient().chat.completions.create({
-        model: 'llama-3.3-70b-versatile',
+        model: 'openai/gpt-oss-120b',
         max_tokens: 300,
         temperature: 0.5,
         messages: [
@@ -386,7 +386,7 @@ Provide a helpful response based on the page state. Be concise.`;
 
     try {
       const response = await getGroqClient().chat.completions.create({
-        model: 'llama-3.3-70b-versatile',
+        model: 'openai/gpt-oss-120b',
         max_tokens: 300,
         messages: [
           ...this.conversationHistory

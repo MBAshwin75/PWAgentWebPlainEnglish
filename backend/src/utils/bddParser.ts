@@ -107,7 +107,10 @@ function parseStep(stepText: string): ParsedStep {
 
   // Click patterns - very flexible
   if (lowerText.match(/(?:click|tap|press|select|push|submit|hit|touch)\s+(?:on\s+)?(?:the\s+)?/i)) {
-    const match = text.match(/(?:click|tap|press|select|push|submit|hit|touch)\s+(?:on\s+)?(?:the\s+)?["']?([^"';\n]+?)["']?(?:;|$| button| link| element| field)/i);
+    // Try multiple patterns for click targets
+    let match = text.match(/(?:click|tap|press|select|push|submit|hit|touch)\s+(?:on\s+)?(?:the\s+)?["']([^"']+?)["']/i);
+    if (!match) match = text.match(/(?:click|tap|press|select|push|submit|hit|touch)\s+(?:on\s+)?(?:the\s+)?["']?([^"';\n]+?)["']?(?:;|$| button| link| element| field)/i);
+    
     if (match && match[1]) {
       return { keyword, text, action: 'click', target: match[1].trim() };
     }

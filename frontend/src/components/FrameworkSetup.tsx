@@ -96,7 +96,8 @@ const FrameworkSetup: React.FC<FrameworkSetupProps> = ({ onFrameworkLoad, BACKEN
         ...response.data.frameworkStructure,
         localPath: response.data.localPath,
         repoUrl: repoUrl.trim(),
-        branch: response.data.branch
+        branch: response.data.branch,
+        sshKey: response.data.sshKey  // ✅ Include SSH key for auto-commits
       });
     } catch (err: any) {
       setError(err.response?.data?.error || 'Failed to setup framework');
